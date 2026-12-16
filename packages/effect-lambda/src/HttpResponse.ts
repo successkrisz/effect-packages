@@ -8,7 +8,7 @@
  *
  * @since 1.0.0
  */
-import { Data, Effect, Schema } from 'effect'
+import { Effect, Schema } from 'effect'
 import type {
 	ClientErrorStatusCode,
 	HttpStatusCode,
@@ -60,10 +60,10 @@ type JsonResponseBaseOptions = {
 
 type JsonResponseSchema = Schema.Constraint & { readonly EncodingServices: never }
 
-class JsonResponseEncodeError extends Data.TaggedError('JsonResponseEncodeError')<{
-	readonly message: string
-	readonly cause: unknown
-}> {}
+class JsonResponseEncodeError extends Schema.TaggedError<
+	JsonResponseEncodeError,
+	{ readonly brand: unique symbol }
+>()('JsonResponseEncodeError', { message: Schema.String, cause: Schema.Unknown }) {}
 
 /**
  * JSON response with schema-based encoding.
@@ -92,25 +92,24 @@ function jsonResponse({
 		schema !== undefined ? Schema.fromJsonString(schema) : Schema.fromJsonString(Schema.Unknown)
 
 	return Schema.encodeUnknownEffect(jsonSchema)(body).pipe(
-		Effect.map((encodedBody) => ({
-			statusCode,
-			body: encodedBody,
-			headers: lowercaseKeys(headers),
-		})),
-		Effect.map((response) => ({
-			...response,
-			headers: {
-				...response.headers,
-				'content-type': getContentTypeHeader(response.headers['content-type']),
+		Effect.mapBoth({
+			onSuccess: (encodedBody) => {
+				const responseHeaders = lowercaseKeys(headers)
+				return {
+					statusCode,
+					body: encodedBody,
+					headers: {
+						...responseHeaders,
+						'content-type': getContentTypeHeader(responseHeaders['content-type']),
+					},
+				}
 			},
-		})),
-		Effect.mapError(
-			(error) =>
+			onFailure: (error) =>
 				new JsonResponseEncodeError({
 					message: `[jsonResponse]: Failed to encode body: ${error}`,
 					cause: error,
 				}),
-		),
+		}),
 		Effect.orDie,
 	)
 }

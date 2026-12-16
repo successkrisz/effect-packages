@@ -1,4 +1,4 @@
-import { Array as Arr } from 'effect'
+import { Array as Arr, Record as Rec } from 'effect'
 import type { FromObjectsOptions, Row, ToObjectsOptions } from '../Csv.ts'
 import { CsvError, type CsvErrorReason, FieldCountMismatch, InvalidHeader } from './errors.ts'
 import { invalidOption } from './options.ts'
@@ -34,7 +34,7 @@ const validateColumns = (
 	columns: ReadonlyArray<string>,
 	expected: string,
 ): ReadonlyArray<string> => {
-	if (!Array.isArray(columns) || columns.length === 0) {
+	if (!Arr.isArray(columns) || columns.length === 0) {
 		invalidOption(`\`columns\` must be ${expected}`)
 	}
 	const invalid = findInvalidName(columns)
@@ -53,6 +53,7 @@ const resolveColumns = (columns: ToObjectsOptions['columns']): ReadonlyArray<str
 		: validateColumns(columns, '"header" or a non-empty array of names')
 
 /** Counts the line breaks inside a row's fields, counting `\r\n` once, as the parser does. */
+// @effect-diagnostics preferEffectString:off -- Runs for every field of every row; native positional indexOf avoids a regex iterator per field.
 const lineBreaks = (row: Row): number => {
 	let count = 0
 	for (const field of row) {
@@ -63,6 +64,7 @@ const lineBreaks = (row: Row): number => {
 	}
 	return count
 }
+// @effect-diagnostics preferEffectString:error
 
 /**
  * Creates a function that returns the line on which each successive row
@@ -155,6 +157,7 @@ export interface Rows {
 
 const toRow = (names: ReadonlyArray<string>, record: CsvRecord): Row =>
 	// Only own properties count, so a `toString` or `__proto__` column is not read from the prototype.
+	// @effect-diagnostics-next-line preferEffectArray:off preferEffectRecord:off -- Runs for every row; the dual-dispatch wrappers are measurably slower here.
 	names.map((name) => (Object.hasOwn(record, name) ? (record[name] ?? '') : ''))
 
 /**
@@ -184,7 +187,7 @@ export const makeRows = (options: FromObjectsOptions | undefined): Rows => {
 
 	const rowOf = (value: CsvRecord | Row): Row => {
 		if (Arr.isArray<CsvRecord | Row>(value)) return value
-		names ??= Object.keys(value)
+		names ??= Rec.keys(value)
 		return toRow(names, value)
 	}
 

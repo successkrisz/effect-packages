@@ -1,3 +1,4 @@
+import { Option, String as Str } from 'effect'
 import type { EncodeOptions, Row } from '../Csv.ts'
 import { invalidOption, resolveDialect } from './options.ts'
 
@@ -19,7 +20,10 @@ const formulaStart = /^[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]/
 const blank = /^\s*$/
 
 /** A regular expression source that matches the UTF-16 code unit `char` literally. */
-const codeUnit = (char: string): string => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`
+const codeUnit = (char: string): string => {
+	const hex = Str.charCodeAt(char, 0).pipe(Option.getOrThrow).toString(16)
+	return `\\u${Str.padStart(4, '0')(hex)}`
+}
 
 const resolveOptions = (options: EncodeOptions | undefined) => {
 	const { delimiter, quote, escapeChar, comment } = resolveDialect(options, false)
@@ -71,7 +75,8 @@ export const make = (options: EncodeOptions | undefined): Encoder => {
 		// A lone field that is empty or only whitespace is quoted, so that decoders that skip blank lines keep its
 		// record, even when they trim fields.
 		return quoteAll || needsQuotes.test(text) || (alone && blank.test(text))
-			? quote + text.replace(escapable, prefixEscape) + quote
+			? // @effect-diagnostics-next-line preferEffectString:off -- Runs for every quoted field; the replacer callback is faster than a replacement string and needs no `$` escaping.
+				quote + text.replace(escapable, prefixEscape) + quote
 			: text
 	}
 

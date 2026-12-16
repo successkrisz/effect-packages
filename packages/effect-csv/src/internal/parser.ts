@@ -1,3 +1,4 @@
+// @effect-diagnostics preferEffectString:off preferEffectArray:off -- The decoder hot loop scans with native positional indexOf, charCodeAt, charAt, slice and join; effect/String.indexOf has no start position and charCodeAt/charAt allocate an Option per code unit.
 import type { DecodeOptions, Row } from '../Csv.ts'
 import {
 	CsvError,

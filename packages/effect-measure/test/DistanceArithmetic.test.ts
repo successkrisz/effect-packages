@@ -9,7 +9,7 @@ it('recognizes zero distances without rounding away the smallest positive inputs
 		const zero = Option.getOrThrow(construct(0))
 		assert.isTrue(Distance.equals(Distance.zero, zero))
 		assert.isTrue(Distance.isZero(zero))
-		assert.isFalse(Distance.isZero(Option.getOrThrow(construct(Number.MIN_VALUE))))
+		assert.isFalse(construct(Number.MIN_VALUE).pipe(Option.getOrThrow, Distance.isZero))
 	}
 })
 

@@ -5,7 +5,17 @@
  * @see https://www.rfc-editor.org/rfc/rfc9457.html
  * @since 1.0.0
  */
-import { Effect, ErrorReporter, Option, Schema, SchemaIssue } from 'effect'
+import {
+	Array as Arr,
+	Effect,
+	ErrorReporter,
+	Option,
+	pipe,
+	Record as Rec,
+	Schema,
+	SchemaIssue,
+	String as Str,
+} from 'effect'
 import { HttpRouter, HttpServerRespondable, HttpServerResponse } from 'effect/http'
 import { HttpApiError, HttpApiSchema } from 'effect/http-api'
 
@@ -107,14 +117,11 @@ const decodeProblemDetailWireShape = Schema.decodeUnknownOption(
 )
 
 function isStatusCode(status: number): status is StatusCode {
-	return Object.hasOwn(statusTitles, String(status))
+	return Rec.has<string, string>(statusTitles, String(status))
 }
 
 function slugify(value: string): string {
-	return value
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, '-')
-		.replace(/^-+|-+$/g, '')
+	return pipe(value, Str.toLowerCase, Str.replace(/[^a-z0-9]+/g, '-'), Str.replace(/^-+|-+$/g, ''))
 }
 
 function problemTypeFromStatus(status: StatusCode, prefix: string): string {
@@ -122,7 +129,7 @@ function problemTypeFromStatus(status: StatusCode, prefix: string): string {
 }
 
 function isJsonContentType(contentType: string): boolean {
-	return contentType === 'application/json' || contentType.startsWith('application/json;')
+	return contentType === 'application/json' || Str.startsWith('application/json;')(contentType)
 }
 
 function makeProblemBody(
@@ -231,11 +238,12 @@ function normalizeValidationDescription(description: unknown): string {
 		return 'Bad Request'
 	}
 
-	const cleaned = description
-		.split(' | ')
-		.filter((entry) => entry.length > 0 && entry !== 'BadRequest' && entry !== '<No Content>')
+	const cleaned = Arr.filter(
+		Str.split(description, ' | '),
+		(entry) => entry.length > 0 && entry !== 'BadRequest' && entry !== '<No Content>',
+	)
 
-	return cleaned.length > 0 ? cleaned.join(' | ') : 'Bad Request'
+	return cleaned.length > 0 ? Arr.join(cleaned, ' | ') : 'Bad Request'
 }
 
 function hasRequestValidation(operation: Record<string, unknown>): boolean {
@@ -243,7 +251,7 @@ function hasRequestValidation(operation: Record<string, unknown>): boolean {
 		return true
 	}
 	const parameters = operation.parameters
-	return Array.isArray(parameters) && parameters.length > 0
+	return Arr.isArray(parameters) && parameters.length > 0
 }
 
 function isProblemDetailJsonBody(status: number, body: Uint8Array): boolean {
@@ -371,9 +379,9 @@ export function makeResponse(
 export function formatSchemaIssues(
 	error: Schema.SchemaError,
 ): Array<{ readonly detail: string; readonly pointer?: string }> {
-	return standardSchemaV1Formatter(error.issue).issues.map(({ path, message }) =>
+	return Arr.map(standardSchemaV1Formatter(error.issue).issues, ({ path, message }) =>
 		path !== undefined && path.length > 0
-			? { detail: message, pointer: `#/${path.join('/')}` }
+			? { detail: message, pointer: `#/${Arr.join(Arr.map(path, String), '/')}` }
 			: { detail: message },
 	)
 }
@@ -496,7 +504,7 @@ export function middleware(options?: { readonly typePrefix?: string }) {
 						return Effect.succeed(validationResponseFromError(defect, prefix))
 					}
 
-					return Effect.map(Effect.logError(defect), () => safeServerError)
+					return Effect.as(Effect.logError(defect), safeServerError)
 				}),
 			),
 		{ global: true },
@@ -547,8 +555,8 @@ export function openApiTransform(spec: OpenApiSpec): OpenApiSpec {
 
 	const paths = result.paths as Record<string, Record<string, Record<string, unknown>>> | undefined
 
-	for (const path of Object.values(paths ?? {})) {
-		for (const operation of Object.values(path)) {
+	for (const path of Rec.values(paths ?? {})) {
+		for (const operation of Rec.values(path)) {
 			const responses = operation.responses as Record<string, Record<string, unknown>> | undefined
 			const response = responses?.['400']
 			if (response === undefined) {

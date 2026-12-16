@@ -1,6 +1,15 @@
 import { NodeFileSystem, NodePath } from '@effect/platform-node-shared'
 import { assert, layer } from '@effect/vitest'
-import { Effect, FileSystem, Layer, Path, Schema, Stream } from 'effect'
+import {
+	Array as Arr,
+	Effect,
+	FileSystem,
+	Layer,
+	Path,
+	Record as Rec,
+	Schema,
+	Stream,
+} from 'effect'
 import * as Csv from '../src/Csv.ts'
 import { reasonFields } from './utils.ts'
 
@@ -23,11 +32,14 @@ const fixtures = [
 // and an object instead of an array), so it is checked separately.
 const invalidFixture = 'location_coordinates'
 
-const Records = Schema.fromJsonString(Schema.Array(Schema.Record(Schema.String, Schema.String)))
+const Records = Schema.Record(Schema.String, Schema.String).pipe(
+	Schema.Array,
+	Schema.fromJsonString,
+)
 
 const toRecords = (rows: ReadonlyArray<Csv.Row>) => {
 	const [header = [], ...records] = rows
-	return records.map((row) => Object.fromEntries(header.map((name, i) => [name, row[i]])))
+	return Arr.map(records, (row) => Rec.fromEntries(Arr.map(header, (name, i) => [name, row[i]])))
 }
 
 const decodeChunks = (chunks: ReadonlyArray<Uint8Array>) =>
@@ -54,7 +66,7 @@ layer(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer))('csv-spectrum', (it)
 			const files = yield* (yield* spectrum).list
 			assert.deepStrictEqual(
 				[...files].sort(),
-				[...fixtures, invalidFixture].map((name) => `${name}.csv`).sort(),
+				Arr.map([...fixtures, invalidFixture], (name) => `${name}.csv`).sort(),
 			)
 		}),
 	)

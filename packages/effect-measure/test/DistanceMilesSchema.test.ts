@@ -15,8 +15,10 @@ it.effect('round-trips numeric mile and meter fields in the same JSON payload', 
 		const trip = yield* Schema.decodeEffect(Trip)(json)
 
 		assert.isTrue(Distance.equals(trip.routeMiles, trip.remainingMeters))
-		assert.strictEqual(yield* Schema.encodeEffect(Trip)(trip), json)
-		assert.strictEqual(yield* Schema.encodeEffect(Distance.FromMiles)(trip.remainingMeters), 1)
+		const encoded = yield* Schema.encodeEffect(Trip)(trip)
+		assert.strictEqual(encoded, json)
+		const encodedMiles = yield* Schema.encodeEffect(Distance.FromMiles)(trip.remainingMeters)
+		assert.strictEqual(encodedMiles, 1)
 	}),
 )
 
@@ -27,7 +29,8 @@ it.effect('round-trips zero and both finite number extremes in miles', () =>
 
 		for (const value of [0, Number.MIN_VALUE, Number.MAX_VALUE]) {
 			const distance = yield* decode(value)
-			assert.strictEqual(yield* encode(distance), value)
+			const encoded = yield* encode(distance)
+			assert.strictEqual(encoded, value)
 		}
 	}),
 )
@@ -45,8 +48,10 @@ it.effect('encodes repeating and underflowing mile conversions as finite numbers
 		const tiny = yield* Schema.decodeEffect(Distance.FromMeters)(Number.MIN_VALUE)
 		const encode = Schema.encodeEffect(Distance.FromMiles)
 
-		assert.strictEqual(yield* encode(oneMeter), 0.0006213711922373339)
-		assert.strictEqual(yield* encode(tiny), 0)
+		const encoded = yield* encode(oneMeter)
+		assert.strictEqual(encoded, 0.0006213711922373339)
+		const encoded2 = yield* encode(tiny)
+		assert.strictEqual(encoded2, 0)
 	}),
 )
 

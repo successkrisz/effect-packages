@@ -3,7 +3,7 @@
  *
  * @since 0.1.0
  */
-import { Data, Predicate } from 'effect'
+import { Predicate, Schema } from 'effect'
 
 const TypeId = '~effect-csv/Csv/CsvError'
 
@@ -13,9 +13,10 @@ const TypeId = '~effect-csv/Csv/CsvError'
  * @category errors
  * @since 0.1.0
  */
-export class UnclosedQuote extends Data.TaggedError('UnclosedQuote')<{
-	readonly line: number
-}> {
+export class UnclosedQuote extends Schema.TaggedError<
+	UnclosedQuote,
+	{ readonly brand: unique symbol }
+>()('UnclosedQuote', { line: Schema.Finite }) {
 	override get message() {
 		return `Unclosed quote in the record starting on line ${this.line}`
 	}
@@ -35,10 +36,10 @@ export class UnclosedQuote extends Data.TaggedError('UnclosedQuote')<{
  * @category errors
  * @since 0.1.0
  */
-export class InvalidQuote extends Data.TaggedError('InvalidQuote')<{
-	readonly line: number
-	readonly fieldIndex: number
-}> {
+export class InvalidQuote extends Schema.TaggedError<
+	InvalidQuote,
+	{ readonly brand: unique symbol }
+>()('InvalidQuote', { line: Schema.Finite, fieldIndex: Schema.Finite }) {
 	override get message() {
 		return `Invalid quote in field ${this.fieldIndex} of the record starting on line ${this.line}`
 	}
@@ -52,11 +53,14 @@ export class InvalidQuote extends Data.TaggedError('InvalidQuote')<{
  * @category errors
  * @since 0.1.0
  */
-export class FieldCountMismatch extends Data.TaggedError('FieldCountMismatch')<{
-	readonly line: number
-	readonly expected: number
-	readonly actual: number
-}> {
+export class FieldCountMismatch extends Schema.TaggedError<
+	FieldCountMismatch,
+	{ readonly brand: unique symbol }
+>()('FieldCountMismatch', {
+	line: Schema.Finite,
+	expected: Schema.Finite,
+	actual: Schema.Finite,
+}) {
 	override get message() {
 		return `Expected ${this.expected} fields but found ${this.actual} in the record starting on line ${this.line}`
 	}
@@ -69,10 +73,10 @@ export class FieldCountMismatch extends Data.TaggedError('FieldCountMismatch')<{
  * @category errors
  * @since 0.1.0
  */
-export class RecordTooLarge extends Data.TaggedError('RecordTooLarge')<{
-	readonly line: number
-	readonly maxRecordSize: number
-}> {
+export class RecordTooLarge extends Schema.TaggedError<
+	RecordTooLarge,
+	{ readonly brand: unique symbol }
+>()('RecordTooLarge', { line: Schema.Finite, maxRecordSize: Schema.Finite }) {
 	override get message() {
 		return `The record starting on line ${this.line} exceeds the maximum size of ${this.maxRecordSize} UTF-16 code units`
 	}
@@ -90,12 +94,16 @@ export class RecordTooLarge extends Data.TaggedError('RecordTooLarge')<{
  * @category errors
  * @since 0.1.0
  */
-export class InvalidHeader extends Data.TaggedError('InvalidHeader')<{
-	readonly line: number
-	readonly fieldIndex: number
-	readonly name: string
-	readonly problem: 'Empty' | 'Duplicate'
-}> {
+export class InvalidHeader extends Schema.TaggedError<
+	InvalidHeader,
+	{ readonly brand: unique symbol }
+>()('InvalidHeader', {
+	line: Schema.Finite,
+	fieldIndex: Schema.Finite,
+	// @effect-diagnostics-next-line errorPayloadShadowsName:off -- The public error exposes the CSV header as name, including when it is empty.
+	name: Schema.String,
+	problem: Schema.Literals(['Empty', 'Duplicate']),
+}) {
 	override get message() {
 		const column =
 			this.problem === 'Empty' ? 'Empty column name' : `Duplicate column name "${this.name}"`
@@ -129,9 +137,18 @@ export type CsvErrorReason =
  * @category errors
  * @since 0.1.0
  */
-export class CsvError extends Data.TaggedError('CsvError')<{
-	readonly reason: CsvErrorReason
-}> {
+export class CsvError extends Schema.TaggedError<CsvError, { readonly brand: unique symbol }>()(
+	'CsvError',
+	{
+		reason: Schema.Union([
+			UnclosedQuote,
+			InvalidQuote,
+			FieldCountMismatch,
+			RecordTooLarge,
+			InvalidHeader,
+		]),
+	},
+) {
 	/**
 	 * Marks this value as a CSV error for runtime guards.
 	 *

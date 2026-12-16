@@ -83,7 +83,7 @@ class DistanceValue {
 			return Option.none()
 		}
 		const coefficient = (value / mileDivisor) * 78_125n
-		return Option.some(formatDecimal(BigDecimal.make(coefficient, scale + 4)))
+		return BigDecimal.make(coefficient, scale + 4).pipe(formatDecimal, Option.some)
 	}
 
 	static compare(self: DistanceValue, that: DistanceValue): -1 | 0 | 1 {

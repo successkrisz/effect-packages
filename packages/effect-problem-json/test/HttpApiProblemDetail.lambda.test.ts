@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@effect/vitest'
 import { LambdaHandler } from '@effect-aws/lambda'
 import type { APIGatewayProxyEventV2, APIGatewayProxyResultV2, Context } from 'aws-lambda'
-import { Effect, Layer, Schema } from 'effect'
+import { Effect, Layer, Option, Schema } from 'effect'
 import { HttpServer } from 'effect/http'
 import {
 	HttpApi,
@@ -38,7 +38,9 @@ function createApiGwV2Event(
 	headers: Record<string, string> = {},
 ): APIGatewayProxyEventV2 {
 	const hasBody = body !== undefined
-	const bodyStr = hasBody ? JSON.stringify(body) : undefined
+	const bodyStr = hasBody
+		? Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(body).pipe(Effect.runSync)
+		: undefined
 	return {
 		version: '2.0',
 		routeKey: `${method} ${path}`,
@@ -83,13 +85,12 @@ type ParsedResult = {
 function parseResult(result: APIGatewayProxyResultV2): ParsedResult {
 	if (typeof result === 'string') throw new Error('Expected structured result, got string')
 	const rawBody = result.body ?? ''
-	let body: Record<string, unknown> | null = null
-	try {
-		if (rawBody.length > 0) body = JSON.parse(rawBody) as Record<string, unknown>
-	} catch {}
+	const decodeBody = Schema.decodeUnknownOption(
+		Schema.Record(Schema.String, Schema.Unknown).pipe(Schema.fromJsonString),
+	)
 	return {
 		statusCode: result.statusCode ?? 200,
-		body,
+		body: rawBody.length > 0 ? Option.getOrNull(decodeBody(rawBody)) : null,
 		rawBody,
 		headers: (result.headers as Record<string, string>) ?? {},
 		contentType: (result.headers as Record<string, string> | undefined)?.['content-type'],
@@ -100,17 +101,20 @@ function parseResult(result: APIGatewayProxyResultV2): ParsedResult {
 // Test API definition
 // ---------------------------------------------------------------------------
 
-class Item extends Schema.Class<Item>('Item')({
+class Item extends Schema.Class<Item, { readonly brand: unique symbol }>('Item')({
 	id: Schema.Finite,
 	name: Schema.String,
 }) {}
 
-class CreateItem extends Schema.Class<CreateItem>('CreateItem')({
+class CreateItem extends Schema.Class<CreateItem, { readonly brand: unique symbol }>('CreateItem')({
 	name: Schema.String,
 	quantity: Schema.Finite,
 }) {}
 
-class JsonConflictPayload extends Schema.Class<JsonConflictPayload>('JsonConflictPayload')({
+class JsonConflictPayload extends Schema.Class<
+	JsonConflictPayload,
+	{ readonly brand: unique symbol }
+>('JsonConflictPayload')({
 	message: Schema.String,
 }) {}
 

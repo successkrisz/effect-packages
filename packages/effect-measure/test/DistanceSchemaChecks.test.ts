@@ -34,7 +34,7 @@ it('rejects invalid syntax in exact and derived codecs with checks disabled', ()
 	]) {
 		const decode = Schema.decodeUnknownResult(codec)
 		for (const input of ['-1', '', '+1', '1.', '1e', '1.2.3']) {
-			assert.isTrue(Result.isFailure(decode(input, options)), JSON.stringify(input))
+			assert.isTrue(Result.isFailure(decode(input, options)), input)
 		}
 	}
 })

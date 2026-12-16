@@ -14,7 +14,7 @@ it('compares a route length in meters with a kilometer threshold and displays al
 
 it('accepts zero and rejects negative and non-finite lengths in all three units', () => {
 	for (const construct of [Distance.meters, Distance.kilometers, Distance.miles]) {
-		assert.strictEqual(Distance.toMeters(Option.getOrThrow(construct(0))), 0)
+		assert.strictEqual(construct(0).pipe(Option.getOrThrow, Distance.toMeters), 0)
 		for (const value of [
 			-1,
 			-1e-7,
@@ -26,7 +26,7 @@ it('accepts zero and rejects negative and non-finite lengths in all three units'
 		}
 	}
 
-	assert.strictEqual(Distance.toMiles(Option.getOrThrow(Distance.miles(0))), 0)
+	assert.strictEqual(Distance.miles(0).pipe(Option.getOrThrow, Distance.toMiles), 0)
 })
 
 it('preserves submillimeter precision across meters and kilometers', () => {

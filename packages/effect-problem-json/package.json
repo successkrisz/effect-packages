@@ -37,7 +37,7 @@
 		"prepack": "pnpm run build"
 	},
 	"devDependencies": {
-		"@effect-aws/lambda": "2.0.0",
+		"@effect-aws/lambda": "2.1.0",
 		"@effect/platform-node": "catalog:",
 		"@effect/platform-node-shared": "catalog:",
 		"@types/aws-lambda": "catalog:",

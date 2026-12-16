@@ -20,7 +20,7 @@ it('folds the longest mixed-unit distance and distinguishes an optional empty fo
 	const optionalMax = Option.makeReducer(Distance.ReducerMax)
 	assert.isTrue(Option.isNone(optionalMax.combineAll([])))
 	assert.isTrue(
-		Distance.isZero(Option.getOrThrow(optionalMax.combineAll([Option.some(Distance.zero)]))),
+		optionalMax.combineAll([Option.some(Distance.zero)]).pipe(Option.getOrThrow, Distance.isZero),
 	)
 })
 
@@ -33,7 +33,7 @@ it('finds the shortest mixed-unit distance and preserves absence when no routes 
 
 	assert.isTrue(Option.isNone(minimum.combineAll([])))
 	assert.isTrue(
-		Distance.isZero(Option.getOrThrow(minimum.combineAll([Option.some(Distance.zero)]))),
+		minimum.combineAll([Option.some(Distance.zero)]).pipe(Option.getOrThrow, Distance.isZero),
 	)
 	const shortest = minimum.combineAll([
 		Option.some(mile),

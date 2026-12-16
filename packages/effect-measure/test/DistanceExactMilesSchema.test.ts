@@ -16,7 +16,8 @@ it.effect('round-trips one mile as an exact string in a mixed-unit JSON struct',
 
 		assert.isTrue(Distance.equals(trip.wholeMiles, trip.meters))
 		assert.isTrue(Distance.equals(trip.wholeMiles, Option.getOrThrow(Distance.miles(1))))
-		assert.strictEqual(yield* Schema.encodeEffect(Trip)(trip), json)
+		const encoded = yield* Schema.encodeEffect(Trip)(trip)
+		assert.strictEqual(encoded, json)
 	}),
 )
 
@@ -29,9 +30,11 @@ it.effect('canonicalizes zero and fractional miles with exact metric equivalents
 		const kilometers = yield* Schema.decodeEffect(Distance.FromKilometersString)('0.402336')
 
 		assert.isTrue(Distance.equals(zero, Distance.zero))
-		assert.strictEqual(yield* encode(zero), '0')
+		const encoded = yield* encode(zero)
+		assert.strictEqual(encoded, '0')
 		assert.isTrue(Distance.equals(quarterMile, kilometers))
-		assert.strictEqual(yield* encode(quarterMile), '0.25')
+		const encoded2 = yield* encode(quarterMile)
+		assert.strictEqual(encoded2, '0.25')
 	}),
 )
 
@@ -65,7 +68,7 @@ it.effect('round-trips exact miles at the edge of the supported decimal scale', 
 it('applies the same decimal syntax and scale validation to miles', () => {
 	const decode = Schema.decodeUnknownResult(Distance.FromMilesString)
 	for (const input of ['', '-1', '1.2.3', '1e1001', '1e-1005', '1e-1000', 1]) {
-		assert.isTrue(Result.isFailure(decode(input)), JSON.stringify(input))
+		assert.isTrue(Result.isFailure(decode(input)), String(input))
 	}
 })
 

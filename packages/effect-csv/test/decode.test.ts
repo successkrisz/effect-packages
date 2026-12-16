@@ -6,6 +6,7 @@ import {
 	Context,
 	Effect,
 	Exit,
+	Record as Rec,
 	Result,
 	Schema,
 	SchemaGetter,
@@ -278,7 +279,7 @@ describe('toObjects', () => {
 				['b', 'a', 'c'],
 				['1', '2', '3'],
 			])
-			assert.deepStrictEqual(rows.map(Object.keys), [['b', 'a', 'c']])
+			assert.deepStrictEqual(Arr.map(rows, Rec.keys), [['b', 'a', 'c']])
 		}),
 	)
 
@@ -452,7 +453,7 @@ describe('toObjects', () => {
 				['x', 'y'],
 			])
 			const [record] = rows
-			assert.deepStrictEqual(Object.keys(record), ['__proto__', 'a'])
+			assert.deepStrictEqual(Rec.keys(record), ['__proto__', 'a'])
 			assert.strictEqual(Object.getOwnPropertyDescriptor(record, '__proto__')?.value, 'x')
 			assert.strictEqual(Object.getPrototypeOf(record), Object.prototype)
 		}),
@@ -887,14 +888,17 @@ describe('CsvError', () => {
 	})
 
 	it('uses the message of its reason', () => {
-		const messages = [
-			new Csv.UnclosedQuote({ line: 4 }),
-			new Csv.InvalidQuote({ line: 2, fieldIndex: 1 }),
-			new Csv.FieldCountMismatch({ line: 3, expected: 2, actual: 1 }),
-			new Csv.RecordTooLarge({ line: 1, maxRecordSize: 10 }),
-			new Csv.InvalidHeader({ line: 1, fieldIndex: 2, name: '', problem: 'Empty' }),
-			new Csv.InvalidHeader({ line: 1, fieldIndex: 3, name: 'id', problem: 'Duplicate' }),
-		].map((reason) => new Csv.CsvError({ reason }).message)
+		const messages = Arr.map(
+			[
+				new Csv.UnclosedQuote({ line: 4 }),
+				new Csv.InvalidQuote({ line: 2, fieldIndex: 1 }),
+				new Csv.FieldCountMismatch({ line: 3, expected: 2, actual: 1 }),
+				new Csv.RecordTooLarge({ line: 1, maxRecordSize: 10 }),
+				new Csv.InvalidHeader({ line: 1, fieldIndex: 2, name: '', problem: 'Empty' }),
+				new Csv.InvalidHeader({ line: 1, fieldIndex: 3, name: 'id', problem: 'Duplicate' }),
+			],
+			(reason) => new Csv.CsvError({ reason }).message,
+		)
 		assert.deepStrictEqual(messages, [
 			'Unclosed quote in the record starting on line 4',
 			'Invalid quote in field 1 of the record starting on line 2',
@@ -903,5 +907,25 @@ describe('CsvError', () => {
 			'Empty column name in field 2 of the header on line 1',
 			'Duplicate column name "id" in field 3 of the header on line 1',
 		])
+	})
+
+	it('keeps the published header name when serializing an invalid header error', () => {
+		const reason = new Csv.InvalidHeader({
+			line: 1,
+			fieldIndex: 2,
+			name: '',
+			problem: 'Empty',
+		})
+		const error = new Csv.CsvError({ reason })
+
+		assert.strictEqual(error.reason, reason)
+		assert.strictEqual(reason.name, '')
+		assert.deepStrictEqual(reason.toJSON(), {
+			_tag: 'InvalidHeader',
+			line: 1,
+			fieldIndex: 2,
+			name: '',
+			problem: 'Empty',
+		})
 	})
 })

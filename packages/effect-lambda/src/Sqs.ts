@@ -7,7 +7,7 @@
  *
  * @since 1.0.0
  */
-import { Context, Effect, Result } from 'effect'
+import { Array as Arr, Context, Effect, pipe, Result } from 'effect'
 import type { AwsSQSEvent, AwsSQSRecord, Handler } from './aws.ts'
 import type { BatchResponse } from './common.ts'
 import { makeToHandler } from './makeToHandler.ts'
@@ -58,7 +58,9 @@ export class SqsRecord extends Context.Service<SqsRecord, AwsSQSRecord>()(
  * @since 1.0.0
  * @category accessors
  */
-export const messageBodies = SqsEvent.useSync((event) => event.Records.map((record) => record.body))
+export const messageBodies = SqsEvent.useSync((event) =>
+	Arr.map(event.Records, (record) => record.body),
+)
 
 /**
  * Convert an effectful program into an SQS batch Lambda handler.
@@ -107,16 +109,20 @@ export const recordProcessorAdapter = <R = SqsRecord, E = never>(
 	Effect.gen(function* () {
 		const { Records } = yield* SqsEvent
 
-		const effects = Records.map((record) => effect.pipe(Effect.provideService(SqsRecord, record)))
+		const effects = Arr.map(Records, (record) =>
+			effect.pipe(Effect.provideService(SqsRecord, record)),
+		)
 		const results = yield* Effect.all(effects, {
+			concurrency: 1,
 			mode: 'result',
 		})
 
 		return {
-			batchItemFailures: results
-				.map((eff, i) => [eff, Records[i].messageId] as const)
-				.filter(([eff]) => Result.isFailure(eff))
-				.map(([_, id]) => ({ itemIdentifier: id })),
+			batchItemFailures: pipe(
+				Arr.zip(Records, results),
+				Arr.filter(([, result]) => Result.isFailure(result)),
+				Arr.map(([record]) => ({ itemIdentifier: record.messageId })),
+			),
 		}
 	})
 

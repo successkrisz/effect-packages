@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@effect/vitest'
-import { Effect, Layer, Schema } from 'effect'
+import { Array as Arr, Effect, Layer, Schema, String as Str } from 'effect'
 import type { HttpServerResponse } from 'effect/http'
 import { HttpServerRespondable } from 'effect/http'
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api'
@@ -7,7 +7,11 @@ import * as HttpApiProblemDetail from '../src/HttpApiProblemDetail.ts'
 
 function decodeBody(response: HttpServerResponse.HttpServerResponse): Record<string, unknown> {
 	if (response.body._tag !== 'Uint8Array') throw new Error('Expected Uint8Array body')
-	return JSON.parse(new TextDecoder().decode(response.body.body)) as Record<string, unknown>
+	const decode = Schema.Record(Schema.String, Schema.Unknown).pipe(
+		Schema.fromJsonString,
+		Schema.decodeEffect,
+	)
+	return decode(new TextDecoder().decode(response.body.body)).pipe(Effect.runSync)
 }
 
 const TestSchema = Schema.Struct({
@@ -16,7 +20,7 @@ const TestSchema = Schema.Struct({
 })
 
 function getSchemaError(input: unknown): Schema.SchemaError {
-	return Effect.runSync(Effect.flip(Schema.decodeUnknownEffect(TestSchema)(input)))
+	return Schema.decodeUnknownEffect(TestSchema)(input).pipe(Effect.flip, Effect.runSync)
 }
 
 describe('ProblemError', () => {
@@ -31,8 +35,8 @@ describe('ProblemError', () => {
 			detail: 'Todo 42 was not found',
 			todoId: 42,
 		})
-		const encoded = Effect.runSync(Schema.encodeUnknownEffect(TodoNotFound)(error))
-		const response = Effect.runSync(HttpServerRespondable.toResponse(error))
+		const encoded = error.pipe(Schema.encodeUnknownEffect(TodoNotFound), Effect.runSync)
+		const response = error.pipe(HttpServerRespondable.toResponse, Effect.runSync)
 
 		expect(error._tag).toBe('TodoNotFound')
 		expect(encoded).toEqual({
@@ -60,9 +64,11 @@ describe('ProblemError', () => {
 			detail: 'Todo 42 was not found',
 			todoId: 42,
 		})
-		const encoded = Effect.runSync(Schema.encodeUnknownEffect(TodoNotFound)(error))
-		const handled = Effect.runSync(
-			Effect.fail(error).pipe(Effect.catchTag('TodoNotFound', () => Effect.succeed('caught'))),
+		const encoded = error.pipe(Schema.encodeUnknownEffect(TodoNotFound), Effect.runSync)
+		const handled = error.pipe(
+			Effect.fail,
+			Effect.catchTag('TodoNotFound', () => Effect.succeed('caught')),
+			Effect.runSync,
 		)
 
 		expect(error._tag).toBe('TodoNotFound')
@@ -92,7 +98,7 @@ describe('formatSchemaIssues', () => {
 		const issues = HttpApiProblemDetail.formatSchemaIssues(error)
 
 		expect(issues.length).toBeGreaterThan(0)
-		expect(issues.some((issue) => issue.pointer?.startsWith('#/'))).toBe(true)
+		expect(Arr.some(issues, (issue) => Str.startsWith('#/')(issue.pointer ?? ''))).toBe(true)
 	})
 })
 
@@ -100,14 +106,15 @@ describe('ValidationProblem', () => {
 	it('builds a structured problem from a SchemaError', () => {
 		const error = getSchemaError({ name: 42, age: 'not-a-number' })
 		const problem = HttpApiProblemDetail.ValidationProblem.fromSchemaError(error)
-		const encoded = Effect.runSync(
-			Schema.encodeUnknownEffect(HttpApiProblemDetail.ValidationProblem)(problem),
+		const encoded = problem.pipe(
+			Schema.encodeUnknownEffect(HttpApiProblemDetail.ValidationProblem),
+			Effect.runSync,
 		)
 
 		expect(problem.status).toBe(400)
 		expect(problem.title).toBe('Bad Request')
 		expect(problem.errors.length).toBeGreaterThan(0)
-		expect(Array.isArray(encoded.errors)).toBe(true)
+		expect(Arr.isArray(encoded.errors)).toBe(true)
 	})
 
 	it('renders a problem+json response from a SchemaError', () => {
@@ -121,7 +128,7 @@ describe('ValidationProblem', () => {
 		expect(body.type).toBe('/api/errors/schema-error')
 		expect(body.title).toBe('Bad Request')
 		expect(body.detail).toBe('The request did not match the expected schema')
-		expect(Array.isArray(body.errors)).toBe(true)
+		expect(Arr.isArray(body.errors)).toBe(true)
 	})
 })
 
@@ -164,12 +171,14 @@ describe('middleware', () => {
 })
 
 describe('openApiTransform', () => {
-	class Item extends Schema.Class<Item>('Item')({
+	class Item extends Schema.Class<Item, { readonly brand: unique symbol }>('Item')({
 		id: Schema.Finite,
 		name: Schema.String,
 	}) {}
 
-	class CreateItem extends Schema.Class<CreateItem>('CreateItem')({
+	class CreateItem extends Schema.Class<CreateItem, { readonly brand: unique symbol }>(
+		'CreateItem',
+	)({
 		name: Schema.String,
 		quantity: Schema.Finite,
 	}) {}
@@ -522,7 +531,7 @@ describe('openApiTransform', () => {
 				},
 			},
 		}
-		const snapshot = JSON.parse(JSON.stringify(input))
+		const snapshot = structuredClone(input)
 		HttpApiProblemDetail.openApiTransform(input)
 
 		expect(input).toEqual(snapshot)

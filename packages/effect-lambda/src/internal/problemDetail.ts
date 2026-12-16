@@ -1,4 +1,4 @@
-import { type Schema, SchemaIssue } from 'effect'
+import { Array as Arr, Effect, Schema, SchemaIssue } from 'effect'
 import { type HttpStatusCode, httpStatusMessages } from './http-status-codes.ts'
 
 export const problemJsonContentType = 'application/problem+json'
@@ -28,14 +28,16 @@ const standardSchemaV1Formatter = SchemaIssue.makeFormatterStandardSchemaV1()
 export const formatSchemaIssues = (
 	error: Schema.SchemaError,
 ): Array<{ readonly detail: string; readonly pointer?: string }> =>
-	standardSchemaV1Formatter(error.issue).issues.map(({ path, message }) =>
+	Arr.map(standardSchemaV1Formatter(error.issue).issues, ({ path, message }) =>
 		path !== undefined && path.length > 0
-			? { detail: message, pointer: `#/${path.join('/')}` }
+			? { detail: message, pointer: `#/${Arr.join(Arr.map(path, String), '/')}` }
 			: { detail: message },
 	)
 
+const encodeProblemBody = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
+
 export const makeInternalServerErrorResponse = () => ({
 	statusCode: 500,
-	body: JSON.stringify(makeProblemBody(500, { detail: unexpectedErrorDetail })),
+	body: Effect.runSync(encodeProblemBody(makeProblemBody(500, { detail: unexpectedErrorDetail }))),
 	headers: { 'content-type': problemJsonContentType },
 })
