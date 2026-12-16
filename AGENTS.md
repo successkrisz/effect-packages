@@ -4,11 +4,12 @@
 - Available project commands:
   - `pnpm run test`
   - `pnpm run typecheck`
+  - `pnpm run lint`
   - `pnpm run format`
 - Never run commands in watch mode or start long-running dev servers.
 - Do not run `pnpm run test:watch`.
 - Do not start a dev server unless the user explicitly asks for it.
-- Run `pnpm run typecheck` and `pnpm run format` after code changes.
+- Run `pnpm run typecheck`, `pnpm run format`, and `pnpm run lint` after code changes.
 - Run `pnpm run test` when behavior changes or tests are added.
 - After typecheck, format, and tests pass for code changes, read the [Effect v4 QA agent definition](.cursor/agents/qa-agent.md) and use it to delegate an independent review.
 - For an ad hoc runnable probe, create `scratchpad/<name>.ts`, run it with plain `node`, and remove it when finished. Do not put probes in packages or `.scratch/` (that folder is for planning/specs/issues only).
@@ -27,8 +28,11 @@ You have access to the Effect repository at `./.repos/effect`.
 ## TypeScript toolchain
 
 - This repo compiles and typechecks exclusively via TypeScript 7 (`typescript`) patched by `@effect/tsgo` (config in `tsconfigs/`). If `pnpm exec tsc --version` does not end in `+effect-tsgo.*`, run `pnpm exec effect-tsgo patch`.
-- Every Effect language-service rule is set to `error`, with `ignoreEffectSuggestionsInTscExitCode: false` — there is no soft/warning tier, the entire ruleset blocks `pnpm typecheck`. Lowering any rule severity requires deliberate justification in the commit. The only exceptions are `apiStabilityLeak`, `unstableApiUsage`, `newSchemaClass`, and `missingPipeableSignature`, which are `off` with their justification inline in `tsconfigs/tsconfig.lib.json`.
-- The plugin block lives in `tsconfigs/tsconfig.lib.json`, NOT in `tsconfig.base.json`, because `compilerOptions.plugins` does not propagate through a 2-level `extends` chain in this setup. When adding a new variant in `tsconfigs/`, either extend `tsconfig.lib.json` from it or duplicate the plugin block — see `tsconfigs/README.md` for the smoke test.
+- Linting is oxlint and formatting is dprint (`dprint.json`); there is no Biome. `pnpm run lint` runs `oxlint`, `dprint check`, and the JSDoc check; `pnpm run format` runs `oxlint --fix` and `dprint fmt`.
+- The Effect language-service rules are enforced by oxlint, not by `tsc`. `postinstall` runs `effect-tsgo patch --oxlint`, which patches oxlint and `oxlint-tsgolint` so the type-aware `effecttsgo/*` rules run; the tsconfig plugin keeps `"diagnostics": false` and only serves editor quick fixes and refactors. `oxlint` and `oxlint-tsgolint` are pinned to the exact versions the installed `@effect/tsgo` supports (see its README) — bump them together.
+- `.oxlintrc.json` extends `oxlint.base.json` (core rules) and the `@effect/tsgo` `strict` preset, then enables every remaining Effect rule at `error` — there is no soft/warning tier, the entire ruleset blocks `pnpm run lint`. Lowering any rule severity requires deliberate justification in the commit. The only exceptions are `api-stability-leak`, `unstable-api-usage`, `new-schema-class`, and `missing-pipeable-signature`, which are `off` with their justification inline in `.oxlintrc.json`. Inline suppressions use `// @effect-diagnostics-next-line <ruleName>:off -- <reason>` for Effect rules and `// oxlint-disable-next-line <rule> -- <reason>` for the rest.
+- `scripts/`, `compat/`, `fixtures/`, and the `effect-lambda` / `effect-oauth-client` test folders have their own `.oxlintrc.json` that extends only `oxlint.base.json`, so the Effect rules skip them. The two test folders are not in any tsconfig yet; give them a typechecked `tsconfig.dev.json` before removing their override.
+- The plugin entry lives in `tsconfigs/tsconfig.lib.json`, NOT in `tsconfig.base.json`, because `compilerOptions.plugins` does not propagate through a 2-level `extends` chain in this setup. See `tsconfigs/README.md` for the lint smoke test.
 
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence

@@ -14,7 +14,7 @@ it('reports invalid numeric distances with checks disabled', () => {
 })
 
 it.effect('reports numeric overflow with checks disabled, including in JSON', () =>
-	Effect.gen(function* () {
+	Effect.gen(function*() {
 		const oversized = yield* Schema.decodeEffect(Distance.FromMilesString)('1e500')
 		for (const codec of [Distance.FromMeters, Distance.FromKilometers, Distance.FromMiles]) {
 			assert.isTrue(Result.isFailure(Schema.encodeResult(codec)(oversized, options)))
@@ -22,8 +22,7 @@ it.effect('reports numeric overflow with checks disabled, including in JSON', ()
 
 		const Trip = Schema.fromJsonString(Schema.Struct({ miles: Distance.FromMiles }))
 		assert.isTrue(Result.isFailure(Schema.encodeResult(Trip)({ miles: oversized }, options)))
-	}),
-)
+	}))
 
 it('rejects invalid syntax in exact and derived codecs with checks disabled', () => {
 	for (const codec of [

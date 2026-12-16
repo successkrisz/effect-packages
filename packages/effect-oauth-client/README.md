@@ -1,6 +1,6 @@
 # effect-oauth-client
 
-[![npm version](https://img.shields.io/npm/v/%40ballatech%2Feffect-oauth-client)](https://www.npmjs.com/package/@ballatech/effect-oauth-client) [![Checked with Biome](https://img.shields.io/badge/Checked_with-Biome-60a5fa?style=flat&logo=biome)](https://biomejs.dev)
+[![npm version](https://img.shields.io/npm/v/%40ballatech%2Feffect-oauth-client)](https://www.npmjs.com/package/@ballatech/effect-oauth-client) [![Linted with oxlint](https://img.shields.io/badge/linted_with-oxlint-32f3e9?style=flat&logo=oxc)](https://oxc.rs)
 
 Effect-first OAuth 2.0 Client Credentials helper for Effect v4 HTTP `HttpClient`.
 

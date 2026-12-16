@@ -49,16 +49,16 @@ import { lambdaRuntimeFromLayer } from './internal/lambdaRuntime.ts'
  * @since 1.0.0
  * @category constructors
  */
-// biome-ignore lint/suspicious/noExplicitAny: pattern is used for generic tags
 export function makeToHandler<T extends Context.Key<any, any>, A>(eventTag: T) {
 	// Overload for when no dependencies are needed (R is never)
 	function toHandler<E = never>(
-		handler: Effect.Effect<
-			NoInfer<A>,
-			Config.ConfigError,
-			Context.Service.Identifier<T> | HandlerContext
-		> &
-			([A] extends [never] ? never : unknown),
+		handler:
+			& Effect.Effect<
+				NoInfer<A>,
+				Config.ConfigError,
+				Context.Service.Identifier<T> | HandlerContext
+			>
+			& ([A] extends [never] ? never : unknown),
 	): (params?: {
 		layer?: Layer.Layer<never, E>
 		options?: { readonly memoMap?: Layer.MemoMap }
@@ -66,8 +66,9 @@ export function makeToHandler<T extends Context.Key<any, any>, A>(eventTag: T) {
 
 	// Overload for when dependencies are needed (R is not never)
 	function toHandler<R, E = never>(
-		handler: Effect.Effect<NoInfer<A>, Config.ConfigError, R> &
-			([A] extends [never] ? never : unknown),
+		handler:
+			& Effect.Effect<NoInfer<A>, Config.ConfigError, R>
+			& ([A] extends [never] ? never : unknown),
 	): (params: {
 		layer: Layer.Layer<Exclude<R, Context.Service.Identifier<T> | HandlerContext>, E>
 		options?: { readonly memoMap?: Layer.MemoMap }
@@ -75,8 +76,9 @@ export function makeToHandler<T extends Context.Key<any, any>, A>(eventTag: T) {
 
 	// Implementation
 	function toHandler<R extends never, E = never>(
-		handler: Effect.Effect<NoInfer<A>, Config.ConfigError, R> &
-			([A] extends [never] ? never : unknown),
+		handler:
+			& Effect.Effect<NoInfer<A>, Config.ConfigError, R>
+			& ([A] extends [never] ? never : unknown),
 	): (params?: {
 		layer: Layer.Layer<Exclude<R, Context.Service.Identifier<T> | HandlerContext>, E>
 		options?: { readonly memoMap?: Layer.MemoMap }

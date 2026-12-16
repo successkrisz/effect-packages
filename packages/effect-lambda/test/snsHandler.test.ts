@@ -1,4 +1,3 @@
-/** biome-ignore-all lint/suspicious/useIterableCallbackReturn: it's a test */
 import { describe, expect, it } from '@effect/vitest'
 import type { Context } from 'aws-lambda'
 import { Effect, Layer } from 'effect'

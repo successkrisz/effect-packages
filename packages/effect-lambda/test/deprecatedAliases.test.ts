@@ -45,11 +45,10 @@ describe('deprecated aliases', () => {
 	})
 
 	it.effect('a service provided through the old name is visible through the new name', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const bodies = yield* Sqs.messageBodies.pipe(Effect.provideService(Sqs.SQSEvent, sqsEvent))
 			expect(bodies).toEqual(sqsEvent.Records.map((record) => record.body))
-		}),
-	)
+		}))
 
 	it('uses namespaced service keys', () => {
 		expect(Sqs.SqsEvent.key).toBe('effect-lambda/Sqs/SqsEvent')

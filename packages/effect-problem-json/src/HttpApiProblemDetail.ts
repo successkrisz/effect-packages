@@ -85,9 +85,9 @@ type ProblemResponseBody = {
 	readonly detail: string
 	readonly instance?: string
 } & Record<string, unknown>
-type ProblemExtensions = { readonly [K in ProblemBaseKeys]?: never } & Readonly<
-	Record<string, unknown>
->
+type ProblemExtensions =
+	& { readonly [K in ProblemBaseKeys]?: never }
+	& Readonly<Record<string, unknown>>
 
 type OpenApiSpec = Record<string, unknown>
 
@@ -177,14 +177,14 @@ function makeProblemSchema<
 }
 
 function makeFallbackResponse(status: StatusCode, typePrefix: string) {
-	const detail =
-		status === 400
-			? validationProblemDetail
-			: status === 500
-				? 'An unexpected error occurred'
-				: statusTitles[status]
-	const type =
-		status === 400 ? `${typePrefix}schema-error` : problemTypeFromStatus(status, typePrefix)
+	const detail = status === 400
+		? validationProblemDetail
+		: status === 500
+			? 'An unexpected error occurred'
+			: statusTitles[status]
+	const type = status === 400
+		? `${typePrefix}schema-error`
+		: problemTypeFromStatus(status, typePrefix)
 
 	return HttpServerResponse.jsonUnsafe(makeProblemBody(status, detail, { type }), {
 		status,
@@ -325,7 +325,7 @@ export function ProblemError<Tag extends string, Status extends StatusCode>(
 							HttpServerResponse.jsonUnsafe(encoded, {
 								status,
 								contentType: problemJsonContentType,
-							}),
+							})
 						),
 						Effect.orDie,
 					)
@@ -379,10 +379,12 @@ export function makeResponse(
 export function formatSchemaIssues(
 	error: Schema.SchemaError,
 ): Array<{ readonly detail: string; readonly pointer?: string }> {
-	return Arr.map(standardSchemaV1Formatter(error.issue).issues, ({ path, message }) =>
-		path !== undefined && path.length > 0
-			? { detail: message, pointer: `#/${Arr.join(Arr.map(path, String), '/')}` }
-			: { detail: message },
+	return Arr.map(
+		standardSchemaV1Formatter(error.issue).issues,
+		({ path, message }) =>
+			path !== undefined && path.length > 0
+				? { detail: message, pointer: `#/${Arr.join(Arr.map(path, String), '/')}` }
+				: { detail: message },
 	)
 }
 
@@ -461,8 +463,9 @@ export function middleware(options?: { readonly typePrefix?: string }) {
 	}>()(
 		(httpEffect) =>
 			httpEffect.pipe(
-				Effect.catchIf(isValidationProblemError, (error) =>
-					Effect.succeed(validationResponseFromError(error, prefix)),
+				Effect.catchIf(
+					isValidationProblemError,
+					(error) => Effect.succeed(validationResponseFromError(error, prefix)),
 				),
 				Effect.map((response) => {
 					if (

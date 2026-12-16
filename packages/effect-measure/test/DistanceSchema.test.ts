@@ -4,7 +4,7 @@ import { Distance } from 'effect-measure'
 import * as DistanceModule from 'effect-measure/Distance'
 
 it.effect('round-trips JSON fields in meters and kilometers', () =>
-	Effect.gen(function* () {
+	Effect.gen(function*() {
 		const Trip = Schema.fromJsonString(
 			Schema.Struct({
 				routeKm: Distance.FromKilometers,
@@ -23,11 +23,10 @@ it.effect('round-trips JSON fields in meters and kilometers', () =>
 			trip.remainingMeters,
 		)
 		assert.strictEqual(encodedKilometers, 1.234)
-	}),
-)
+	}))
 
 it.effect('validates only branded distance values with the domain schema', () =>
-	Effect.gen(function* () {
+	Effect.gen(function*() {
 		for (const construct of [Distance.meters, Distance.kilometers, Distance.miles]) {
 			const distance = Option.getOrThrow(construct(1))
 			assert.isTrue(DistanceModule.isDistance(distance))
@@ -42,11 +41,10 @@ it.effect('validates only branded distance values with the domain schema', () =>
 			assert.isFalse(Distance.isDistance(input))
 			assert.isTrue(Result.isFailure(decode(input)))
 		}
-	}),
-)
+	}))
 
 it.effect('keeps fractional meter precision and accepts the finite number extremes', () =>
-	Effect.gen(function* () {
+	Effect.gen(function*() {
 		const fractionalMeters = yield* Schema.decodeEffect(Distance.FromMeters)(0.000125)
 		const fractionalKilometers = yield* Schema.decodeEffect(Distance.FromKilometers)(0.000000125)
 
@@ -63,8 +61,7 @@ it.effect('keeps fractional meter precision and accepts the finite number extrem
 				assert.strictEqual(encoded, value)
 			}
 		}
-	}),
-)
+	}))
 
 it('rejects invalid numeric inputs with schema issues', () => {
 	for (const codec of [Distance.FromMeters, Distance.FromKilometers]) {
@@ -76,12 +73,11 @@ it('rejects invalid numeric inputs with schema issues', () => {
 })
 
 it.effect('reports metric overflow and allows underflow to zero when encoding', () =>
-	Effect.gen(function* () {
+	Effect.gen(function*() {
 		const large = yield* Schema.decodeEffect(Distance.FromKilometers)(Number.MAX_VALUE)
 		const tiny = yield* Schema.decodeEffect(Distance.FromMeters)(Number.MIN_VALUE)
 
 		assert.isTrue(Result.isFailure(Schema.encodeResult(Distance.FromMeters)(large)))
 		const encodedKilometers = yield* Schema.encodeEffect(Distance.FromKilometers)(tiny)
 		assert.strictEqual(encodedKilometers, 0)
-	}),
-)
+	}))

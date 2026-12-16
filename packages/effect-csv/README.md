@@ -1,6 +1,6 @@
 # effect-csv
 
-[![NPM Version](https://img.shields.io/npm/v/effect-csv)](https://www.npmjs.com/package/effect-csv) [![Checked with Biome](https://img.shields.io/badge/Checked_with-Biome-60a5fa?style=flat&logo=biome)](https://biomejs.dev)
+[![NPM Version](https://img.shields.io/npm/v/effect-csv)](https://www.npmjs.com/package/effect-csv) [![Linted with oxlint](https://img.shields.io/badge/linted_with-oxlint-32f3e9?style=flat&logo=oxc)](https://oxc.rs)
 
 Streaming CSV decoding and encoding for [Effect v4](https://github.com/Effect-TS/effect). Rows stay strings until a `Schema` decodes them, malformed input fails with a typed `CsvError` that carries the line number, and the only peer dependency is `effect`.
 

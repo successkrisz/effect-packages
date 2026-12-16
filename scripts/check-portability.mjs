@@ -23,8 +23,9 @@ const catalogVersion = (name) => {
 	const version = workspace.match(
 		new RegExp(`^\\s+'?${name.replace('/', '\\/')}'?: (.+)$`, 'm'),
 	)?.[1]
-	if (version === undefined)
+	if (version === undefined) {
 		throw new Error(`Could not find ${name} in the pnpm-workspace.yaml catalog`)
+	}
 	return version
 }
 
@@ -86,7 +87,7 @@ try {
 			readFileSync(join(workDir, 'dist', file), 'utf8')
 				.split('\n')
 				.map((line, index) => ({ file, line: index + 1, text: line }))
-				.filter(({ text }) => /\bany\b/.test(text)),
+				.filter(({ text }) => /\bany\b/.test(text))
 		)
 	if (leaks.length > 0) {
 		console.error('`any` leaked into the emitted declarations:')

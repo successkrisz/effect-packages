@@ -49,9 +49,8 @@ export function resolveDialect(
 	}
 	if (quote !== null || !nullableQuote) {
 		if (!isFieldCharacter(quote)) {
-			invalidOption(
-				`\`quote\` must be ${nullableQuote ? 'null or ' : ''}one UTF-16 code unit other than "\\r" and "\\n"`,
-			)
+			const allowed = nullableQuote ? 'null or ' : ''
+			invalidOption(`\`quote\` must be ${allowed}one UTF-16 code unit other than "\\r" and "\\n"`)
 		}
 		if (quote === delimiter) {
 			invalidOption('`quote` must differ from `delimiter`')

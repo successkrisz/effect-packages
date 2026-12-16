@@ -126,7 +126,7 @@ export const make = ({
 	ttl = Duration.seconds(3600),
 	expiryBuffer = Duration.seconds(300),
 }: Credentials) =>
-	Effect.gen(function* () {
+	Effect.gen(function*() {
 		const client = yield* HttpClient.HttpClient
 
 		const tokenBody = {
@@ -182,7 +182,7 @@ export const make = ({
 
 		// Create a cached token effect that uses the token's actual expiry time for TTL
 		const getToken = Effect.flatMap(getNewCredentials, (credentials) =>
-			Effect.gen(function* () {
+			Effect.gen(function*() {
 				const now = yield* DateTime.now
 				const expiresAt = DateTime.add(now, {
 					seconds: credentials.expiresIn - Duration.toSeconds(expiryBuffer),
@@ -191,23 +191,21 @@ export const make = ({
 					...credentials,
 					expiresAt,
 				}
-			}),
-		)
+			}))
 
 		const [creds, invalidateToken]: readonly [
 			Effect.Effect<Token, AuthorizationError>,
 			Effect.Effect<void>,
 		] = yield* Effect.cachedInvalidateWithTTL(getToken, ttl)
 
-		const withBaseUrl =
-			baseUrl !== undefined && baseUrl.length > 0
-				? HttpClient.mapRequestInput(HttpClientRequest.prependUrl(baseUrl))(client)
-				: client
+		const withBaseUrl = baseUrl !== undefined && baseUrl.length > 0
+			? HttpClient.mapRequestInput(HttpClientRequest.prependUrl(baseUrl))(client)
+			: client
 
 		return withBaseUrl.pipe(
 			HttpClient.mapRequestInput(HttpClientRequest.acceptJson),
 			HttpClient.mapRequestInputEffect((request) =>
-				Effect.gen(function* () {
+				Effect.gen(function*() {
 					const { accessToken, expiresAt } = yield* creds
 					const now = yield* DateTime.now
 					if (DateTime.isGreaterThan(now, expiresAt)) {
@@ -216,7 +214,7 @@ export const make = ({
 						return HttpClientRequest.bearerToken(refreshed.accessToken)(request)
 					}
 					return HttpClientRequest.bearerToken(accessToken)(request)
-				}),
+				})
 			),
 			HttpClient.transform((effect) =>
 				effect.pipe(
@@ -239,7 +237,7 @@ export const make = ({
 						while: (error) => isAuthorizationError(error) && error.code === 'unauthorized',
 						times: 1,
 					}),
-				),
+				)
 			),
 		)
 	})
@@ -254,7 +252,7 @@ export const make = ({
  * @category constructors
  */
 export const makeFromConfig = (config: CredentialsConfig) =>
-	Effect.gen(function* () {
+	Effect.gen(function*() {
 		return {
 			clientId: yield* config.clientId,
 			clientSecret: yield* config.clientSecret,

@@ -29,8 +29,9 @@ export const jsonBodyParser = <T extends AwsAPIGatewayProxyEvent | AwsAPIGateway
 		isJsonContentType(event.headers['content-type'])
 	) {
 		const { body } = event
-		const decodedBody =
-			event.isBase64Encoded === true ? Buffer.from(body, 'base64').toString() : body
+		const decodedBody = event.isBase64Encoded === true
+			? Buffer.from(body, 'base64').toString()
+			: body
 		return Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(decodedBody).pipe(
 			Effect.map((jsonBody) => ({
 				...event,

@@ -1,10 +1,10 @@
-import type { ServerResponse } from 'node:http'
 import { describe, expect, it, vi } from '@effect/vitest'
 import type {
 	APIGatewayProxyEvent as AwsAPIGatewayProxyEvent,
 	Context as AwsContext,
 } from 'aws-lambda'
 import { Context, Effect, Layer, pipe, Schema } from 'effect'
+import type { ServerResponse } from 'node:http'
 import { applyMiddleware, type Middleware } from '../src/applyMiddleware'
 import {
 	ApiGatewayProxyEvent,
@@ -188,8 +188,7 @@ describe('RestApi', () => {
 					Effect.succeed({
 						statusCode: 400,
 						body: 'SchemaError',
-					}),
-				),
+					})),
 				(eff) => toLambdaHandler(eff),
 			)({ layer: Layer.empty })
 
@@ -213,8 +212,7 @@ describe('RestApi', () => {
 					Effect.succeed({
 						statusCode: 400,
 						body: 'SchemaError',
-					}),
-				),
+					})),
 				(eff) => toLambdaHandler(eff),
 			)({ layer: Layer.empty })
 
@@ -294,8 +292,9 @@ describe('RestApi', () => {
 		const handler = schemaPathParams(PathParamsSchema).pipe(
 			Effect.map(({ name }) => name),
 			Effect.bindTo('name'),
-			Effect.bind('message', () =>
-				schemaBodyJson(PayloadSchema).pipe(Effect.map((x) => x.message)),
+			Effect.bind(
+				'message',
+				() => schemaBodyJson(PayloadSchema).pipe(Effect.map((x) => x.message)),
 			),
 			Effect.map(({ name, message }) => ({
 				statusCode: 200,
@@ -305,8 +304,7 @@ describe('RestApi', () => {
 				Effect.succeed({
 					statusCode: 400,
 					body: 'Invalid JSON',
-				}),
-			),
+				})),
 			// toLambdaHandler,
 			(eff) => toLambdaHandler(eff),
 			(x) => x,
@@ -336,8 +334,10 @@ describe('RestApi', () => {
 			statusCode: 200,
 			body: 'Woohoo',
 		})
-		const handler = pipe(handlerEffect, Effect.map(applyMiddleware(middleware)), (eff) =>
-			toLambdaHandler(eff),
+		const handler = pipe(
+			handlerEffect,
+			Effect.map(applyMiddleware(middleware)),
+			(eff) => toLambdaHandler(eff),
 		)({ layer: Layer.empty })
 
 		const event = createEvent(null, false, {})
@@ -348,7 +348,6 @@ describe('RestApi', () => {
 			body: 'Woohoo',
 			headers: { 'X-XSS-Protection': '0' },
 		})
-		expect
 	})
 
 	it('should work when composed', async () => {

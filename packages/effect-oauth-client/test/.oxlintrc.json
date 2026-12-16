@@ -1,0 +1,5 @@
+{
+	// These suites are not covered by any tsconfig yet, so they never ran the Effect diagnostics.
+	// Base rules only until they get a typechecked tsconfig.dev.json.
+	"extends": ["../../../oxlint.base.json"]
+}

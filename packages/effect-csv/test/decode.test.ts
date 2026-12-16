@@ -19,13 +19,13 @@ const bytes = (...values: ReadonlyArray<number>) => new Uint8Array(values)
 
 const encodeText = (text: string) => new TextEncoder().encode(text)
 
-const collect = Effect.fnUntraced(function* <A, E>(stream: Stream.Stream<A, E>) {
+const collect = Effect.fnUntraced(function*<A, E>(stream: Stream.Stream<A, E>) {
 	const rows: Array<A> = []
 	const exit = yield* stream.pipe(
 		Stream.runForEach((row) =>
 			Effect.sync(() => {
 				rows.push(row)
-			}),
+			})
 		),
 		Effect.exit,
 	)
@@ -60,7 +60,7 @@ const assertCsvError = <A, E>(exit: Exit.Exit<A, E>, expected: ReasonFields) => 
 
 describe('decodeString', () => {
 	it.effect('decodes records that span chunks', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const rows = yield* Stream.make('a,"b', '\r\n', 'c"\r', '\nd,e').pipe(
 				Stream.pipeThroughChannel(Csv.decodeString()),
 				Stream.runCollect,
@@ -69,32 +69,29 @@ describe('decodeString', () => {
 				['a', 'b\r\nc'],
 				['d', 'e'],
 			])
-		}),
-	)
+		}))
 
 	it.effect('emits the rows of each upstream pull as one batch', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const batches = yield* Stream.fromArrays(['a\nb\n'], ['c'], ['\nd']).pipe(
 				Stream.pipeThroughChannel(Csv.decodeString()),
 				Stream.chunks,
 				Stream.runCollect,
 			)
 			assert.deepStrictEqual(batches, [[['a'], ['b']], [['c']], [['d']]])
-		}),
-	)
+		}))
 
 	it.effect('emits nothing for empty input', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const rows = yield* Stream.make('', '').pipe(
 				Stream.pipeThroughChannel(Csv.decodeString()),
 				Stream.runCollect,
 			)
 			assert.deepStrictEqual(rows, [])
-		}),
-	)
+		}))
 
 	it.effect('decodes a commented, padded file with the dialect options', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const rows = yield* Stream.make('# exported 2026-10-19\nname, age\n\nAda , 36\n').pipe(
 				Stream.pipeThroughChannel(
 					Csv.decodeString({ comment: '#', skipEmptyLines: true, trim: true }),
@@ -105,11 +102,10 @@ describe('decodeString', () => {
 				['name', 'age'],
 				['Ada', '36'],
 			])
-		}),
-	)
+		}))
 
 	it.effect('keeps quotes inside unquoted fields with relaxQuotes', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const rows = yield* Stream.make('size,note\n12",a "b"\n').pipe(
 				Stream.pipeThroughChannel(Csv.decodeString({ relaxQuotes: true })),
 				Stream.runCollect,
@@ -118,11 +114,10 @@ describe('decodeString', () => {
 				['size', 'note'],
 				['12"', 'a "b"'],
 			])
-		}),
-	)
+		}))
 
 	it.effect('emits the rows before malformed input, then fails', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const { rows, exit } = yield* collect(
 				Stream.fromArrays(['a\nb\n"c']).pipe(Stream.pipeThroughChannel(Csv.decodeString())),
 			)
@@ -135,11 +130,10 @@ describe('decodeString', () => {
 					assert.deepStrictEqual(reasonFields(error.success), { _tag: 'UnclosedQuote', line: 3 })
 				}
 			}
-		}),
-	)
+		}))
 
 	it.effect('propagates upstream failures after the rows decoded so far', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const { rows, exit } = yield* collect(
 				Stream.make('a\nb').pipe(
 					Stream.concat(Stream.fail('boom' as const)),
@@ -148,13 +142,12 @@ describe('decodeString', () => {
 			)
 			assert.deepStrictEqual(rows, [['a']])
 			assert.deepStrictEqual(exit, Exit.fail('boom'))
-		}),
-	)
+		}))
 
 	it.effect('propagates the upstream done value after the last record', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const upstream = Channel.fromIterable(
-				(function* () {
+				(function*() {
 					yield Arr.of('a,b\n')
 					yield Arr.of('c,d')
 					return 'finished' as const
@@ -165,7 +158,7 @@ describe('decodeString', () => {
 				Channel.runForEach((batch) =>
 					Effect.sync(() => {
 						rows.push(...batch)
-					}),
+					})
 				),
 			)
 			assert.strictEqual(done, 'finished')
@@ -173,11 +166,10 @@ describe('decodeString', () => {
 				['a', 'b'],
 				['c', 'd'],
 			])
-		}),
-	)
+		}))
 
 	it.effect('dies when it starts with invalid options', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			for (const options of [{ delimiter: ',,' }, { comment: ',' }]) {
 				const exit = yield* Stream.make('a').pipe(
 					Stream.pipeThroughChannel(Csv.decodeString(options)),
@@ -186,8 +178,7 @@ describe('decodeString', () => {
 				)
 				assertDefect(exit, Cause.isIllegalArgumentError)
 			}
-		}),
-	)
+		}))
 })
 
 describe('decode', () => {
@@ -199,7 +190,7 @@ describe('decode', () => {
 		)
 
 	it.effect('decodes UTF-8 characters split across chunks', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const rows = yield* decodeBytes([
 				bytes(0x61, 0xc3),
 				bytes(0xa9, 0x2c, 0xf0),
@@ -208,25 +199,22 @@ describe('decode', () => {
 				bytes(0x80, 0x0a),
 			])
 			assert.deepStrictEqual(rows, [['aé', '😀']])
-		}),
-	)
+		}))
 
 	it.effect('removes a byte-order mark split across chunks', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const rows = yield* decodeBytes([bytes(0xef, 0xbb), bytes(0xbf, 0x61)])
 			assert.deepStrictEqual(rows, [['a']])
-		}),
-	)
+		}))
 
 	it.effect('removes only one byte-order mark', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const rows = yield* decodeBytes([bytes(0xef, 0xbb, 0xbf, 0xef, 0xbb, 0xbf, 0x61)])
 			assert.deepStrictEqual(rows, [['\uFEFFa']])
-		}),
-	)
+		}))
 
 	it.effect('decodes other encodings', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const utf16 = yield* decodeBytes(
 				[bytes(0xff, 0xfe, 0x61, 0x00, 0x2c), bytes(0x00, 0x62, 0x00)],
 				{ encoding: 'utf-16le' },
@@ -237,22 +225,19 @@ describe('decode', () => {
 				delimiter: ';',
 			})
 			assert.deepStrictEqual(latin1, [['é', 'x']])
-		}),
-	)
+		}))
 
 	it.effect('dies with an unsupported encoding', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const exit = yield* Effect.exit(decodeBytes([bytes(0x61)], { encoding: 'not-an-encoding' }))
 			assertDefect(exit, (u) => u instanceof RangeError)
-		}),
-	)
+		}))
 
 	it.effect('dies with invalid options', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const exit = yield* Effect.exit(decodeBytes([bytes(0x61)], { quote: ',' }))
 			assertDefect(exit, Cause.isIllegalArgumentError)
-		}),
-	)
+		}))
 })
 
 describe('toObjects', () => {
@@ -260,7 +245,7 @@ describe('toObjects', () => {
 		collect(Stream.fromIterable(rows).pipe(Stream.pipeThroughChannel(Csv.toObjects(options))))
 
 	it.effect('keys each row by the header row', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const { rows, exit } = yield* toObjects([
 				['name', 'age'],
 				['Ada', '36'],
@@ -271,28 +256,25 @@ describe('toObjects', () => {
 				{ name: 'Ada', age: '36' },
 				{ name: 'Alan', age: '41' },
 			])
-		}),
-	)
+		}))
 
 	it.effect('orders the keys of each object by column', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const { rows } = yield* toObjects([
 				['b', 'a', 'c'],
 				['1', '2', '3'],
 			])
 			assert.deepStrictEqual(Arr.map(rows, Rec.keys), [['b', 'a', 'c']])
-		}),
-	)
+		}))
 
 	it.effect('emits nothing for a header without rows or for no rows', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			assert.deepStrictEqual((yield* toObjects([['a', 'b']])).rows, [])
 			assert.deepStrictEqual((yield* toObjects([])).rows, [])
-		}),
-	)
+		}))
 
 	it.effect('emits the objects of each upstream pull as one batch', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const batches = yield* Stream.fromArrays(
 				[['a', 'b']],
 				[
@@ -308,11 +290,10 @@ describe('toObjects', () => {
 				],
 				[{ a: '5', b: '6' }],
 			])
-		}),
-	)
+		}))
 
 	it.effect('uses explicit columns without consuming a row', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const { rows } = yield* toObjects(
 				[
 					['1', '2'],
@@ -324,11 +305,10 @@ describe('toObjects', () => {
 				{ x: '1', y: '2' },
 				{ x: '3', y: '4' },
 			])
-		}),
-	)
+		}))
 
 	it.effect('replaces a header row that is dropped first', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const rows = yield* Stream.make('a,b\n1,2\n').pipe(
 				Stream.pipeThroughChannel(Csv.decodeString()),
 				Stream.drop(1),
@@ -336,19 +316,17 @@ describe('toObjects', () => {
 				Stream.runCollect,
 			)
 			assert.deepStrictEqual(rows, [{ x: '1', y: '2' }])
-		}),
-	)
+		}))
 
 	it.effect('emits the objects before a row with a different number of fields, then fails', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const { rows, exit } = yield* toObjects([['a', 'b'], ['1', '2'], ['3']])
 			assert.deepStrictEqual(rows, [{ a: '1', b: '2' }])
 			assertCsvError(exit, { _tag: 'FieldCountMismatch', line: 3, expected: 2, actual: 1 })
-		}),
-	)
+		}))
 
 	it.effect('counts line breaks inside fields in the line of a failing row', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const { rows, exit } = yield* toObjects([
 				['a', 'b'],
 				['x\r\ny', '1'],
@@ -357,11 +335,10 @@ describe('toObjects', () => {
 			])
 			assert.strictEqual(rows.length, 2)
 			assertCsvError(exit, { _tag: 'FieldCountMismatch', line: 8, expected: 2, actual: 1 })
-		}),
-	)
+		}))
 
 	it.effect('reports the input line of rows decoded with relaxColumnCount', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const input = 'a,b\n"x\r\ny",1\r\n2'
 			const { exit } = yield* collect(
 				Stream.make(input).pipe(
@@ -377,11 +354,10 @@ describe('toObjects', () => {
 				expected: 2,
 				actual: 1,
 			})
-		}),
-	)
+		}))
 
 	it.effect('counts lines from the rows it receives, not lines skipped before them', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const { exit } = yield* collect(
 				Stream.make('# note\n\na,a\n').pipe(
 					Stream.pipeThroughChannel(Csv.decodeString({ comment: '#', skipEmptyLines: true })),
@@ -395,30 +371,27 @@ describe('toObjects', () => {
 				name: 'a',
 				problem: 'Duplicate',
 			})
-		}),
-	)
+		}))
 
 	it.effect('fails when the rows do not match explicit columns', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const { rows, exit } = yield* toObjects([['1', '2', '3']], { columns: ['a', 'b'] })
 			assert.deepStrictEqual(rows, [])
 			assertCsvError(exit, { _tag: 'FieldCountMismatch', line: 1, expected: 2, actual: 3 })
-		}),
-	)
+		}))
 
 	it.effect('omits missing keys and drops extra fields with relaxColumnCount', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const { rows, exit } = yield* toObjects(
 				[['a', 'b', 'c'], ['1'], ['1', '2', '3', '4'], ['1', '2']],
 				{ relaxColumnCount: true },
 			)
 			assert.deepStrictEqual(exit, Exit.void)
 			assert.deepStrictEqual(rows, [{ a: '1' }, { a: '1', b: '2', c: '3' }, { a: '1', b: '2' }])
-		}),
-	)
+		}))
 
 	it.effect('fails with InvalidHeader for an empty column name', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const { rows, exit } = yield* toObjects([
 				['a', '', 'c'],
 				['1', '2', '3'],
@@ -431,11 +404,10 @@ describe('toObjects', () => {
 				name: '',
 				problem: 'Empty',
 			})
-		}),
-	)
+		}))
 
 	it.effect('fails with InvalidHeader for a repeated column name', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const { exit } = yield* toObjects([['a', 'b', 'a']], { relaxColumnCount: true })
 			assertCsvError(exit, {
 				_tag: 'InvalidHeader',
@@ -444,11 +416,10 @@ describe('toObjects', () => {
 				name: 'a',
 				problem: 'Duplicate',
 			})
-		}),
-	)
+		}))
 
 	it.effect('creates a __proto__ key as an own property', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const { rows } = yield* toObjects([
 				['__proto__', 'a'],
 				['x', 'y'],
@@ -457,11 +428,10 @@ describe('toObjects', () => {
 			assert.deepStrictEqual(Rec.keys(record), ['__proto__', 'a'])
 			assert.strictEqual(Object.getOwnPropertyDescriptor(record, '__proto__')?.value, 'x')
 			assert.strictEqual(Object.getPrototypeOf(record), Object.prototype)
-		}),
-	)
+		}))
 
 	it.effect('propagates upstream failures after the objects converted so far', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const { rows, exit } = yield* collect(
 				Stream.make(['a'], ['1']).pipe(
 					Stream.concat(Stream.fail('boom' as const)),
@@ -470,13 +440,12 @@ describe('toObjects', () => {
 			)
 			assert.deepStrictEqual(rows, [{ a: '1' }])
 			assert.deepStrictEqual(exit, Exit.fail('boom'))
-		}),
-	)
+		}))
 
 	it.effect('propagates the upstream done value', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const upstream = Channel.fromIterable(
-				(function* () {
+				(function*() {
 					yield Arr.of<Csv.Row>(['a'])
 					yield Arr.of<Csv.Row>(['1'])
 					return 'finished' as const
@@ -487,16 +456,15 @@ describe('toObjects', () => {
 				Channel.runForEach((batch) =>
 					Effect.sync(() => {
 						records.push(...batch)
-					}),
+					})
 				),
 			)
 			assert.strictEqual(done, 'finished')
 			assert.deepStrictEqual(records, [{ a: '1' }])
-		}),
-	)
+		}))
 
 	it.effect('dies when it starts with invalid columns', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const channels = [
 				Csv.toObjects({ columns: [] }),
 				Csv.toObjects({ columns: ['a', ''] }),
@@ -512,8 +480,7 @@ describe('toObjects', () => {
 				)
 				assertDefect(exit, Cause.isIllegalArgumentError)
 			}
-		}),
-	)
+		}))
 })
 
 describe('decodeSchemaString', () => {
@@ -521,7 +488,7 @@ describe('decodeSchemaString', () => {
 	const Point = Schema.Tuple([Schema.FiniteFromString, Schema.FiniteFromString])
 
 	it.effect('decodes objects keyed by the header row', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const people = yield* Stream.make('name,age\r\nAda,', '36\r\n"Turing, Alan",41').pipe(
 				Stream.pipeThroughChannel(Csv.decodeSchemaString(Person)()),
 				Stream.runCollect,
@@ -530,11 +497,10 @@ describe('decodeSchemaString', () => {
 				{ name: 'Ada', age: 36 },
 				{ name: 'Turing, Alan', age: 41 },
 			])
-		}),
-	)
+		}))
 
 	it.effect('decodes objects keyed by explicit columns', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const people = yield* Stream.make('Ada;36\n').pipe(
 				Stream.pipeThroughChannel(
 					Csv.decodeSchemaString(Person)({ columns: ['name', 'age'], delimiter: ';' }),
@@ -542,22 +508,20 @@ describe('decodeSchemaString', () => {
 				Stream.runCollect,
 			)
 			assert.deepStrictEqual(people, [{ name: 'Ada', age: 36 }])
-		}),
-	)
+		}))
 
 	it.effect('decodes missing fields as missing keys with relaxColumnCount', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const Entry = Schema.Struct({ key: Schema.String, note: Schema.optionalKey(Schema.String) })
 			const entries = yield* Stream.make('key,note\na\nb,c\n').pipe(
 				Stream.pipeThroughChannel(Csv.decodeSchemaString(Entry)({ relaxColumnCount: true })),
 				Stream.runCollect,
 			)
 			assert.deepStrictEqual(entries, [{ key: 'a' }, { key: 'b', note: 'c' }])
-		}),
-	)
+		}))
 
 	it.effect('decodes raw rows with columns "none"', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const points = yield* Stream.make('1,2\n3,4\n').pipe(
 				Stream.pipeThroughChannel(Csv.decodeSchemaString(Point)({ columns: 'none' })),
 				Stream.runCollect,
@@ -566,11 +530,10 @@ describe('decodeSchemaString', () => {
 				[1, 2],
 				[3, 4],
 			])
-		}),
-	)
+		}))
 
 	it.effect('fails with a SchemaError for a value that does not match the schema', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const objects = yield* collect(
 				Stream.fromArrays(['name,age\nAda,36\n'], ['Alan,41\nBob,x\n']).pipe(
 					Stream.pipeThroughChannel(Csv.decodeSchemaString(Person)()),
@@ -584,11 +547,10 @@ describe('decodeSchemaString', () => {
 				),
 			)
 			assertError(rows.exit, Schema.isSchemaError)
-		}),
-	)
+		}))
 
 	it.effect('fails with a CsvError for malformed input or an invalid header', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const malformed = yield* collect(
 				Stream.make('name,age\nAda,36\n"Alan').pipe(
 					Stream.pipeThroughChannel(Csv.decodeSchemaString(Person)()),
@@ -609,11 +571,10 @@ describe('decodeSchemaString', () => {
 				name: 'name',
 				problem: 'Duplicate',
 			})
-		}),
-	)
+		}))
 
 	it.effect('reports the input line after skipped comment and empty lines', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const options = { comment: '#', skipEmptyLines: true } as const
 			const header = yield* collect(
 				Stream.make('# note\n\nname,name\n').pipe(
@@ -641,11 +602,10 @@ describe('decodeSchemaString', () => {
 				expected: 3,
 				actual: 2,
 			})
-		}),
-	)
+		}))
 
 	it.effect('fails with the first error in input order', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const { rows, exit } = yield* collect(
 				Stream.make('Ada,36\n"Bob').pipe(
 					Stream.pipeThroughChannel(
@@ -655,11 +615,10 @@ describe('decodeSchemaString', () => {
 			)
 			assert.deepStrictEqual(rows, [])
 			assertCsvError(exit, { _tag: 'FieldCountMismatch', line: 1, expected: 3, actual: 2 })
-		}),
-	)
+		}))
 
 	it.effect('decodes raw rows with comments and columns "none"', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const points = yield* Stream.make('# x,y\n1, 2\n').pipe(
 				Stream.pipeThroughChannel(
 					Csv.decodeSchemaString(Point)({ columns: 'none', comment: '#', trim: true }),
@@ -667,16 +626,15 @@ describe('decodeSchemaString', () => {
 				Stream.runCollect,
 			)
 			assert.deepStrictEqual(points, [[1, 2]])
-		}),
-	)
+		}))
 
 	it.effect('provides the decoding services of the schema', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			class Scale extends Context.Service<Scale, number>()('effect-csv/test/decode.test/Scale') {}
 			const Scaled = Schema.FiniteFromString.pipe(
 				Schema.decode({
 					decode: SchemaGetter.transformEffect((n: number) =>
-						Effect.service(Scale).pipe(Effect.map((scale) => n * scale)),
+						Effect.service(Scale).pipe(Effect.map((scale) => n * scale))
 					),
 					encode: SchemaGetter.passthrough(),
 				}),
@@ -687,8 +645,7 @@ describe('decodeSchemaString', () => {
 				Effect.provideService(Scale, 10),
 			)
 			assert.deepStrictEqual(values, [{ value: 20 }])
-		}),
-	)
+		}))
 
 	it('selects the columns option from the encoded type of the schema', () => {
 		expectTypeOf(Csv.decodeSchemaString(Person)()).toEqualTypeOf<
@@ -726,17 +683,16 @@ describe('decodeSchema', () => {
 	const Person = Schema.Struct({ name: Schema.String, age: Schema.FiniteFromString })
 
 	it.effect('decodes bytes into values of a schema', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const people = yield* Stream.make(encodeText('name,age\nAda,36\n')).pipe(
 				Stream.pipeThroughChannel(Csv.decodeSchema(Person)()),
 				Stream.runCollect,
 			)
 			assert.deepStrictEqual(people, [{ name: 'Ada', age: 36 }])
-		}),
-	)
+		}))
 
 	it.effect('passes the decode options to the decoder', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const people = yield* Stream.make(bytes(0xff, 0xfe, 0x41, 0x00, 0x09, 0x00, 0x37, 0x00)).pipe(
 				Stream.pipeThroughChannel(
 					Csv.decodeSchema(Person)({
@@ -748,11 +704,10 @@ describe('decodeSchema', () => {
 				Stream.runCollect,
 			)
 			assert.deepStrictEqual(people, [{ name: 'A', age: 7 }])
-		}),
-	)
+		}))
 
 	it.effect('reports the input line of bytes after skipped lines', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const { exit } = yield* collect(
 				Stream.make(encodeText('\uFEFF# note\r\n\r\nname,\r\n')).pipe(
 					Stream.pipeThroughChannel(
@@ -767,11 +722,10 @@ describe('decodeSchema', () => {
 				name: '',
 				problem: 'Empty',
 			})
-		}),
-	)
+		}))
 
 	it.effect('decodes raw rows with columns "none"', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const Point = Schema.Tuple([Schema.String, Schema.FiniteFromString])
 			const points = yield* Stream.make(encodeText('a,1\n'), encodeText('b,2')).pipe(
 				Stream.pipeThroughChannel(Csv.decodeSchema(Point)({ columns: 'none' })),
@@ -781,11 +735,10 @@ describe('decodeSchema', () => {
 				['a', 1],
 				['b', 2],
 			])
-		}),
-	)
+		}))
 
 	it.effect('dies when it starts with invalid options', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			for (const options of [{ delimiter: '' }, { columns: [] }, { comment: '"' }]) {
 				const exit = yield* Stream.make(encodeText('a')).pipe(
 					Stream.pipeThroughChannel(Csv.decodeSchema(Person)(options)),
@@ -794,8 +747,7 @@ describe('decodeSchema', () => {
 				)
 				assertDefect(exit, Cause.isIllegalArgumentError)
 			}
-		}),
-	)
+		}))
 
 	it('selects the columns option from the encoded type of the schema', () => {
 		expectTypeOf(Csv.decodeSchema(Person)()).toEqualTypeOf<
@@ -818,17 +770,16 @@ describe('decodeSchema', () => {
 
 describe('parse', () => {
 	it.effect('parses a string', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const rows = yield* Csv.parse('name,age\r\n"Doe, Jane",36\r\n')
 			assert.deepStrictEqual(rows, [
 				['name', 'age'],
 				['Doe, Jane', '36'],
 			])
-		}),
-	)
+		}))
 
 	it.effect('parses with the dialect options', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const rows = yield* Csv.parse(';a\n\n "b" , c"d \n', {
 				comment: ';',
 				skipEmptyLines: true,
@@ -836,11 +787,10 @@ describe('parse', () => {
 				relaxQuotes: true,
 			})
 			assert.deepStrictEqual(rows, [['b', 'c"d']])
-		}),
-	)
+		}))
 
 	it.effect('fails with a CsvError', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const error = yield* Effect.flip(Csv.parse('a,b\nc'))
 			assert.deepStrictEqual(reasonFields(error), {
 				_tag: 'FieldCountMismatch',
@@ -848,23 +798,21 @@ describe('parse', () => {
 				expected: 2,
 				actual: 1,
 			})
-		}),
-	)
+		}))
 
 	it.effect('dies with invalid options when it runs', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const parse = Csv.parse('a', { maxRecordSize: 0 })
 			const exit = yield* Effect.exit(parse)
 			assertDefect(exit, Cause.isIllegalArgumentError)
-		}),
-	)
+		}))
 })
 
 describe('CsvError', () => {
 	const unclosed = new Csv.CsvError({ reason: new Csv.UnclosedQuote({ line: 4 }) })
 
 	it.effect('can be handled by reason', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const line = yield* Csv.parse('a\n"b').pipe(
 				Effect.as(0),
 				Effect.catchReason('CsvError', 'UnclosedQuote', (reason) => Effect.succeed(reason.line)),
@@ -873,14 +821,15 @@ describe('CsvError', () => {
 
 			const rows = yield* Stream.make('a\n"b').pipe(
 				Stream.pipeThroughChannel(Csv.decodeString()),
-				Stream.catchReason('CsvError', 'UnclosedQuote', (reason) =>
-					Stream.succeed([`line ${reason.line}`]),
+				Stream.catchReason(
+					'CsvError',
+					'UnclosedQuote',
+					(reason) => Stream.succeed([`line ${reason.line}`]),
 				),
 				Stream.runCollect,
 			)
 			assert.deepStrictEqual(rows, [['a'], ['line 2']])
-		}),
-	)
+		}))
 
 	it('is recognized by isCsvError', () => {
 		assert.isTrue(Csv.isCsvError(unclosed))

@@ -9,7 +9,7 @@ export const lambdaRuntimeFromLayer = <R, E>(
 
 	const signalHandler: NodeJS.SignalsListener = (signal) => {
 		Effect.runFork(
-			Effect.gen(function* () {
+			Effect.gen(function*() {
 				yield* Console.log(`[runtime] ${signal} received`)
 				yield* Console.log('[runtime] cleaning up')
 				yield* runtime.disposeEffect

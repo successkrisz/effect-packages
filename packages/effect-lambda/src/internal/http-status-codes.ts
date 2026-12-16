@@ -139,8 +139,8 @@ type HttpStatusCode = keyof typeof httpStatusMessages
 
 export {
 	type ClientErrorStatusCode,
-	type HttpStatusCode,
 	httpStatus,
+	type HttpStatusCode,
 	httpStatusMessages,
 	type RedirectionStatusCode,
 	type ServerErrorStatusCode,

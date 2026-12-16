@@ -105,8 +105,9 @@ export class InvalidHeader extends Schema.TaggedError<
 	problem: Schema.Literals(['Empty', 'Duplicate']),
 }) {
 	override get message() {
-		const column =
-			this.problem === 'Empty' ? 'Empty column name' : `Duplicate column name "${this.name}"`
+		const column = this.problem === 'Empty'
+			? 'Empty column name'
+			: `Duplicate column name "${this.name}"`
 		return `${column} in field ${this.fieldIndex} of the header on line ${this.line}`
 	}
 }
@@ -118,7 +119,11 @@ export class InvalidHeader extends Schema.TaggedError<
  * @since 0.1.0
  */
 export type CsvErrorReason =
-	UnclosedQuote | InvalidQuote | FieldCountMismatch | RecordTooLarge | InvalidHeader
+	| UnclosedQuote
+	| InvalidQuote
+	| FieldCountMismatch
+	| RecordTooLarge
+	| InvalidHeader
 
 /**
  * Error raised when CSV input is malformed.

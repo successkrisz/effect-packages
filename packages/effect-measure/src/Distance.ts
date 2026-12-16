@@ -14,10 +14,10 @@ import {
 	Order as order,
 	Predicate,
 	Reducer,
+	Schema as schema,
 	SchemaGetter,
 	SchemaIssue,
 	SchemaTransformation,
-	Schema as schema,
 } from 'effect'
 import { dual } from 'effect/Function'
 
@@ -34,15 +34,19 @@ class DistanceValue {
 		Object.freeze(this)
 	}
 
-	static isZero(self: DistanceValue): boolean {
+	static isZero(this: void, self: DistanceValue): boolean {
 		return BigDecimal.isZero(self.#meters)
 	}
 
-	static sum(self: DistanceValue, that: DistanceValue): DistanceValue {
+	static sum(this: void, self: DistanceValue, that: DistanceValue): DistanceValue {
 		return new DistanceValue(BigDecimal.sum(self.#meters, that.#meters))
 	}
 
-	static subtract(self: DistanceValue, that: DistanceValue): Option.Option<DistanceValue> {
+	static subtract(
+		this: void,
+		self: DistanceValue,
+		that: DistanceValue,
+	): Option.Option<DistanceValue> {
 		const remaining = BigDecimal.subtract(self.#meters, that.#meters)
 		if (BigDecimal.isNegative(remaining)) {
 			return Option.none()
@@ -50,19 +54,19 @@ class DistanceValue {
 		return Option.some(BigDecimal.isZero(remaining) ? zero : new DistanceValue(remaining))
 	}
 
-	static toMeters(self: DistanceValue): number {
+	static toMeters(this: void, self: DistanceValue): number {
 		return BigDecimal.toNumberUnsafe(self.#meters)
 	}
 
-	static toKilometers(self: DistanceValue): number {
+	static toKilometers(this: void, self: DistanceValue): number {
 		return BigDecimal.toNumberUnsafe(DistanceValue.#toDecimalKilometers(self))
 	}
 
-	static toMetersString(self: DistanceValue): string {
+	static toMetersString(this: void, self: DistanceValue): string {
 		return formatDecimal(self.#meters)
 	}
 
-	static toKilometersString(self: DistanceValue): string {
+	static toKilometersString(this: void, self: DistanceValue): string {
 		return formatDecimal(DistanceValue.#toDecimalKilometers(self))
 	}
 
@@ -70,11 +74,11 @@ class DistanceValue {
 		return BigDecimal.multiply(self.#meters, kilometersPerMeter)
 	}
 
-	static toMiles(self: DistanceValue): number {
+	static toMiles(this: void, self: DistanceValue): number {
 		return self.#meters.pipe(BigDecimal.divideUnsafe(metersPerMile), BigDecimal.toNumberUnsafe)
 	}
 
-	static toMilesString(self: DistanceValue): Option.Option<string> {
+	static toMilesString(this: void, self: DistanceValue): Option.Option<string> {
 		const { value, scale } = self.#meters
 		// 1609.344 = (2^7 × 12,573) / 10^3. After division by 12,573,
 		// the remaining conversion factor is 10^3 / 2^7 = 78,125 / 10^4.
@@ -86,11 +90,11 @@ class DistanceValue {
 		return BigDecimal.make(coefficient, scale + 4).pipe(formatDecimal, Option.some)
 	}
 
-	static compare(self: DistanceValue, that: DistanceValue): -1 | 0 | 1 {
+	static compare(this: void, self: DistanceValue, that: DistanceValue): -1 | 0 | 1 {
 		return BigDecimal.Order(self.#meters, that.#meters)
 	}
 
-	static isDistance(value: unknown): value is DistanceValue {
+	static isDistance(this: void, value: unknown): value is DistanceValue {
 		return Predicate.isObjectOrArray(value) && #meters in value
 	}
 
@@ -424,8 +428,8 @@ const metersStringTransformation = decimalStringTransformation(
  * @category schemas
  * @since 0.1.0
  */
-export const FromMetersString: schema.decodeTo<typeof Schema, schema.String> =
-	unsignedDecimalString.pipe(schema.decodeTo(Schema, metersStringTransformation))
+export const FromMetersString: schema.decodeTo<typeof Schema, schema.String> = unsignedDecimalString
+	.pipe(schema.decodeTo(Schema, metersStringTransformation))
 
 /**
  * Codec for exact decimal kilometers. Accepts unsigned base-10 digits with an
@@ -457,8 +461,8 @@ export const FromKilometersString: schema.decodeTo<typeof Schema, schema.String>
  * @category schemas
  * @since 0.1.0
  */
-export const FromMilesString: schema.decodeTo<typeof Schema, schema.String> =
-	unsignedDecimalString.pipe(
+export const FromMilesString: schema.decodeTo<typeof Schema, schema.String> = unsignedDecimalString
+	.pipe(
 		schema.decodeTo(
 			Schema,
 			decimalStringTransformation(
@@ -472,7 +476,7 @@ export const FromMilesString: schema.decodeTo<typeof Schema, schema.String> =
 								self,
 								options,
 							),
-					),
+					)
 				),
 			),
 		),

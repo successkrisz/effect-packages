@@ -1,12 +1,11 @@
-/** biome-ignore-all lint/suspicious/useIterableCallbackReturn: it's a test */
 import { describe, expect, it } from '@effect/vitest'
-import type { DynamoDBStreamEvent as _DynamoDBStreamEvent, Context } from 'aws-lambda'
+import type { Context, DynamoDBStreamEvent as _DynamoDBStreamEvent } from 'aws-lambda'
 import { Effect, Layer } from 'effect'
 import { HandlerContext } from '../src/common'
 import {
-	toLambdaHandler as DynamoDBStreamEventHandler,
 	DynamoDbStreamEvent,
 	newImages,
+	toLambdaHandler as DynamoDBStreamEventHandler,
 } from '../src/DynamoDb'
 import event from './sampleEvents/ddbEvent.json'
 

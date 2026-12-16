@@ -1,4 +1,3 @@
-/** biome-ignore-all lint/suspicious/useIterableCallbackReturn: it's a test */
 import { describe, expect, it } from '@effect/vitest'
 import type { Context } from 'aws-lambda'
 import { Effect, Layer } from 'effect'
@@ -88,7 +87,7 @@ describe('sqsHandler', () => {
 
 	it('should return batchItemFailures for failed records', async () => {
 		const processRecord = SqsRecord.use((record) =>
-			record.body === 'fail' ? Effect.fail('Processing failed') : Effect.succeed(undefined),
+			record.body === 'fail' ? Effect.fail('Processing failed') : Effect.succeed(undefined)
 		)
 
 		const modifiedEvent = {
@@ -118,11 +117,11 @@ describe('sqsHandler', () => {
 		}
 		const lifecycle: Array<string> = []
 		const processRecord = SqsRecord.use((record) =>
-			Effect.gen(function* () {
+			Effect.gen(function*() {
 				lifecycle.push(`start:${record.messageId}`)
 				yield* Effect.sleep('10 millis')
 				lifecycle.push(`end:${record.messageId}`)
-			}),
+			})
 		)
 
 		const result = await Effect.runPromise(

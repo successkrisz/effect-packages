@@ -28,10 +28,12 @@ const standardSchemaV1Formatter = SchemaIssue.makeFormatterStandardSchemaV1()
 export const formatSchemaIssues = (
 	error: Schema.SchemaError,
 ): Array<{ readonly detail: string; readonly pointer?: string }> =>
-	Arr.map(standardSchemaV1Formatter(error.issue).issues, ({ path, message }) =>
-		path !== undefined && path.length > 0
-			? { detail: message, pointer: `#/${Arr.join(Arr.map(path, String), '/')}` }
-			: { detail: message },
+	Arr.map(
+		standardSchemaV1Formatter(error.issue).issues,
+		({ path, message }) =>
+			path !== undefined && path.length > 0
+				? { detail: message, pointer: `#/${Arr.join(Arr.map(path, String), '/')}` }
+				: { detail: message },
 	)
 
 const encodeProblemBody = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))

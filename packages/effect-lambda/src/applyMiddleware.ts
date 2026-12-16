@@ -48,8 +48,7 @@ export type Middleware = (
  * @category combinators
  */
 export const applyMiddleware =
-	(middleware: Middleware) =>
-	<T extends ObjectWithOptionalHeaders>(response: T): T => {
+	(middleware: Middleware) => <T extends ObjectWithOptionalHeaders>(response: T): T => {
 		const headers: Headers = response.headers !== undefined ? { ...response.headers } : {}
 		const req = {} as IncomingMessage
 		const res = {

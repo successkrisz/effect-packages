@@ -1,0 +1,77 @@
+{
+	"$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
+	// Effect rules come from the patched tsgolint backend (`effect-tsgo patch --oxlint`) and need type information.
+	// The strict preset enables type-aware mode and promotes every default-enabled Effect rule to an error.
+	// Directories with their own `.oxlintrc.json` extend only `oxlint.base.json`, so the Effect rules skip them.
+	"extends": ["./oxlint.base.json", "./node_modules/@effect/tsgo/oxlint-presets/strict.json"],
+	"options": {
+		"typeAware": true
+	},
+	"plugins": ["eslint", "typescript", "unicorn", "oxc", "effecttsgo"],
+	"ignorePatterns": ["**/dist/**", ".repos/**", ".pack/**", ".gitnexus/**", "scratchpad/**"],
+	"rules": {
+		// Effect rules that are disabled by default and therefore absent from the strict preset.
+		"effecttsgo/any-unknown-in-error-context": "error",
+		"effecttsgo/unsafe-effect-type-assertion": "error",
+		"effecttsgo/strict-effect-provide": "error",
+		"effecttsgo/async-function": "error",
+		"effecttsgo/crypto-random-uuid": "error",
+		"effecttsgo/crypto-random-uuid-in-effect": "error",
+		"effecttsgo/extends-native-error": "error",
+		"effecttsgo/global-console": "error",
+		"effecttsgo/global-console-in-effect": "error",
+		"effecttsgo/global-date": "error",
+		"effecttsgo/global-date-in-effect": "error",
+		"effecttsgo/global-fetch": "error",
+		"effecttsgo/global-fetch-in-effect": "error",
+		"effecttsgo/global-random": "error",
+		"effecttsgo/global-random-in-effect": "error",
+		"effecttsgo/global-timers": "error",
+		"effecttsgo/global-timers-in-effect": "error",
+		"effecttsgo/instance-of-schema": "error",
+		"effecttsgo/new-promise": "error",
+		"effecttsgo/node-builtin-import": "error",
+		"effecttsgo/process-env": "error",
+		"effecttsgo/process-env-in-effect": "error",
+		"effecttsgo/schema-sync": "error",
+		"effecttsgo/deterministic-keys": "error",
+		"effecttsgo/effect-do-notation": "error",
+		"effecttsgo/missed-pipeable-opportunity": "error",
+		"effecttsgo/missing-effect-service-dependency": "error",
+		"effecttsgo/nested-effect-gen-yield": "error",
+		"effecttsgo/prefer-schema-type-property": "error",
+		"effecttsgo/schema-union-of-literals": "error",
+		"effecttsgo/service-not-as-class": "error",
+		"effecttsgo/strict-boolean-expressions": "error",
+		"effecttsgo/unnecessary-arrow-block": "error",
+		"effecttsgo/effect-try-without-catch": "error",
+		"effecttsgo/for-loop-push-to-for-each": "error",
+		"effecttsgo/global-json": "error",
+		"effecttsgo/global-json-in-effect": "error",
+		"effecttsgo/map-map-error-to-map-both": "error",
+		"effecttsgo/missing-concurrency-option": "error",
+		"effecttsgo/prefer-barrel-import": "error",
+		"effecttsgo/prefer-effect-array": "error",
+		"effecttsgo/prefer-effect-record": "error",
+		"effecttsgo/prefer-effect-string": "error",
+		"effecttsgo/prefer-namespace-import": "error",
+		"effecttsgo/prefer-schema-tagged-error": "error",
+		"effecttsgo/promise-all-in-effect": "error",
+		"effecttsgo/promise-race-in-effect": "error",
+		"effecttsgo/provide-merge-all-to-array": "error",
+		"effecttsgo/type-union-to-schema-union": "error",
+		"effecttsgo/yield-in-call-argument": "error",
+		"effecttsgo/no-static-layer-on-service": "error",
+		"effecttsgo/prefer-effect-number": "error",
+		"effecttsgo/sql-tagged-row-type-to-sql-schema": "error",
+
+		// Off: public APIs intentionally expose `effect/http` and `effect/http-api` types, which Effect 4 marks `@stability unstable`.
+		"effecttsgo/api-stability-leak": "off",
+		// Off: these libraries wrap `effect/http` and `effect/http-api`, which Effect 4 ships as `@stability unstable`.
+		"effecttsgo/unstable-api-usage": "off",
+		// Off: satisfying it requires adding dual (pipeable) overloads to the public API; upstream defaults it to off.
+		"effecttsgo/missing-pipeable-signature": "off",
+		// Off: `ProblemError` classes are typed with the schema shape as `Self`, so `make` returns a weaker type than `new`.
+		"effecttsgo/new-schema-class": "off"
+	}
+}

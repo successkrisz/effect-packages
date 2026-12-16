@@ -1,0 +1,37 @@
+{
+	"$schema": "https://dprint.dev/schemas/v0.json",
+	"incremental": true,
+	"useTabs": true,
+	"lineWidth": 100,
+	"newLineKind": "lf",
+	"typescript": {
+		"quoteStyle": "preferSingle",
+		"semicolons": "asi",
+		"trailingCommas": "onlyMultiLine",
+		"arrowFunction.useParentheses": "force",
+		"binaryExpression.operatorPosition": "sameLine",
+		"conditionalExpression.operatorPosition": "nextLine",
+		"conditionalExpression.useNestedIndentation": true,
+		"module.sortImportDeclarations": "caseInsensitive",
+		"importDeclaration.sortNamedImports": "caseInsensitive",
+		"exportDeclaration.sortNamedExports": "caseInsensitive"
+	},
+	"json": {
+		"packageJson.applyConventions": false
+	},
+	"includes": ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc}"],
+	"excludes": [
+		"**/dist",
+		"**/node_modules",
+		".pack",
+		".repos",
+		".gitnexus",
+		".pnpm-store",
+		"**/CHANGELOG.md",
+		"pnpm-lock.yaml"
+	],
+	"plugins": [
+		"https://plugins.dprint.dev/typescript-0.104.2.wasm",
+		"https://plugins.dprint.dev/json-0.28.3.wasm"
+	]
+}
