@@ -5,6 +5,7 @@ import {
 	Cause,
 	Effect,
 	Exit,
+	Number as Num,
 	Option,
 	Record as Rec,
 	Result,
@@ -67,7 +68,10 @@ const cuts = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1000 })).p
 
 /** Start and end offsets of the pieces obtained by cutting `length` units at `positions`. */
 const pieces = (length: number, positions: ReadonlyArray<number>) => {
-	const sorted = Arr.map(positions, (position) => position % (length + 1)).sort((a, b) => a - b)
+	const sorted = Arr.sort(
+		Arr.map(positions, (position) => position % (length + 1)),
+		Num.Order,
+	)
 	return Arr.map([0, ...sorted], (start, i) => [start, sorted[i] ?? length] as const)
 }
 

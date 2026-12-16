@@ -28,14 +28,14 @@
 	"engines": {
 		"node": ">=24"
 	},
-	"packageManager": "pnpm@12.23.0+sha512.02da94ffaf133f46074322afe552f90d40b5f71ae259aefbccdacc5085b1d617e98d65e0131f5748b9b67445978ee5055d7d59a473f1eef0d504854fefcd5975",
+	"packageManager": "pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871",
 	"devDependencies": {
-		"@biomejs/biome": "2.6.9",
-		"@changesets/changelog-github": "^1.0.1",
-		"@changesets/cli": "^3.0.3",
-		"@effect/tsgo": "^0.73.7",
+		"@biomejs/biome": "2.6.11",
+		"@changesets/changelog-github": "^2.0.1",
+		"@changesets/cli": "^3.2.0",
+		"@effect/tsgo": "^0.78.0",
 		"@effect/vitest": "catalog:",
-		"lefthook": "2.2.3",
+		"lefthook": "2.3.3",
 		"typescript": "7.0.2",
 		"vitest": "^5.1.2"
 	}

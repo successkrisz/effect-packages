@@ -71,7 +71,7 @@ class DistanceValue {
 	}
 
 	static toMiles(self: DistanceValue): number {
-		return BigDecimal.toNumberUnsafe(BigDecimal.divideUnsafe(self.#meters, metersPerMile))
+		return self.#meters.pipe(BigDecimal.divideUnsafe(metersPerMile), BigDecimal.toNumberUnsafe)
 	}
 
 	static toMilesString(self: DistanceValue): Option.Option<string> {

@@ -179,7 +179,11 @@
 					"schemaClassObjectLiteral": "error",
 					"suspendFailToFailSync": "error",
 					"typeUnionToSchemaUnion": "error",
-					"yieldInCallArgument": "error"
+					"yieldInCallArgument": "error",
+					"emptySchemaStructInTool": "error",
+					"noStaticLayerOnService": "error",
+					"preferEffectNumber": "error",
+					"sqlTaggedRowTypeToSqlSchema": "error"
 				}
 			}
 		]

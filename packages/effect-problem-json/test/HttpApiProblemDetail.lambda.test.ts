@@ -159,7 +159,7 @@ const ItemsLive = HttpApiBuilder.group(api, 'items', (handlers) =>
 		),
 )
 
-const ApiLive = Layer.provide(HttpApiBuilder.layer(api), [ItemsLive, HttpServer.layerServices])
+const ApiLive = api.pipe(HttpApiBuilder.layer, Layer.provide([ItemsLive, HttpServer.layerServices]))
 
 // ---------------------------------------------------------------------------
 // Lambda handler: WITH middleware

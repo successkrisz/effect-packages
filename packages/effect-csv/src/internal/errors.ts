@@ -94,13 +94,13 @@ export class RecordTooLarge extends Schema.TaggedError<
  * @category errors
  * @since 0.1.0
  */
+// @effect-diagnostics-next-line errorPayloadShadowsName:off -- The public error exposes the CSV header as name, including when it is empty.
 export class InvalidHeader extends Schema.TaggedError<
 	InvalidHeader,
 	{ readonly brand: unique symbol }
 >()('InvalidHeader', {
 	line: Schema.Finite,
 	fieldIndex: Schema.Finite,
-	// @effect-diagnostics-next-line errorPayloadShadowsName:off -- The public error exposes the CSV header as name, including when it is empty.
 	name: Schema.String,
 	problem: Schema.Literals(['Empty', 'Duplicate']),
 }) {
@@ -118,11 +118,7 @@ export class InvalidHeader extends Schema.TaggedError<
  * @since 0.1.0
  */
 export type CsvErrorReason =
-	| UnclosedQuote
-	| InvalidQuote
-	| FieldCountMismatch
-	| RecordTooLarge
-	| InvalidHeader
+	UnclosedQuote | InvalidQuote | FieldCountMismatch | RecordTooLarge | InvalidHeader
 
 /**
  * Error raised when CSV input is malformed.

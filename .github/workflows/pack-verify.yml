@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         # The catalog pin, the minimum supported version, and the latest patch of each supported minor.
-        effect: ['', '4.0.0', '4.0.x', '4.1.x']
+        effect: ['', '4.0.0', '4.0.x', '4.1.x', '4.2.x']
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7.0.0

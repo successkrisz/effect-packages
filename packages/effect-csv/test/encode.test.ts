@@ -228,7 +228,8 @@ describe('encodeString', () => {
 	it.effect('propagates upstream failures after the rows encoded so far', () =>
 		Effect.gen(function* () {
 			const { values, exit } = yield* collect(
-				Stream.concat(Stream.make(['a']), Stream.fail('boom' as const)).pipe(
+				Stream.make(['a']).pipe(
+					Stream.concat(Stream.fail('boom' as const)),
 					Stream.pipeThroughChannel(Csv.encodeString()),
 				),
 			)
@@ -461,7 +462,8 @@ describe('fromObjects', () => {
 	it.effect('propagates upstream failures after the rows converted so far', () =>
 		Effect.gen(function* () {
 			const { values, exit } = yield* collect(
-				Stream.concat(Stream.make({ a: '1' }), Stream.fail('boom' as const)).pipe(
+				Stream.make({ a: '1' }).pipe(
+					Stream.concat(Stream.fail('boom' as const)),
 					Stream.pipeThroughChannel(Csv.fromObjects({ columns: ['a'] })),
 				),
 			)
@@ -612,7 +614,7 @@ describe('encodeSchemaString', () => {
 				Schema.decode({
 					decode: SchemaGetter.passthrough(),
 					encode: SchemaGetter.transformEffect((n: number) =>
-						Effect.map(Effect.service(Scale), (scale) => n * scale),
+						Effect.service(Scale).pipe(Effect.map((scale) => n * scale)),
 					),
 				}),
 			)
