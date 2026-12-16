@@ -1,14 +1,14 @@
-import { Effect, Schema } from 'effect'
+import { Effect, Schema, String as Str } from 'effect'
 import type { AwsAPIGatewayProxyEvent, AwsAPIGatewayProxyEventV2 } from '../aws.ts'
 
 /** Determine if a content type should be treated as JSON. */
 export const isJsonContentType = (contentType: string | undefined): boolean => {
 	if (contentType === undefined || contentType.length === 0) return false
-	const normalized = contentType.toLowerCase()
+	const normalized = Str.toLowerCase(contentType)
 	return (
-		normalized.includes('application/json') ||
-		normalized.includes('application/vnd.api+json') ||
-		normalized.endsWith('+json')
+		Str.includes('application/json')(normalized) ||
+		Str.includes('application/vnd.api+json')(normalized) ||
+		Str.endsWith('+json')(normalized)
 	)
 }
 

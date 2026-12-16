@@ -35,7 +35,7 @@ const assertDefect = <A, E>(exit: Exit.Exit<A, E>, isDefect: (u: unknown) => boo
 }
 
 const concatBytes = (chunks: ReadonlyArray<Uint8Array>): Uint8Array => {
-	const out = new Uint8Array(chunks.reduce((length, chunk) => length + chunk.length, 0))
+	const out = new Uint8Array(Arr.reduce(chunks, 0, (length, chunk) => length + chunk.length))
 	let offset = 0
 	for (const chunk of chunks) {
 		out.set(chunk, offset)
@@ -75,11 +75,8 @@ describe('encodeString', () => {
 		Effect.gen(function* () {
 			const text = yield* encodeRows([[''], ['', ''], []])
 			assert.strictEqual(text, '""\r\n,\r\n\r\n')
-			assert.deepStrictEqual(yield* Csv.parse(text, { relaxColumnCount: true }), [
-				[''],
-				['', ''],
-				[''],
-			])
+			const parsedRows = yield* Csv.parse(text, { relaxColumnCount: true })
+			assert.deepStrictEqual(parsedRows, [[''], ['', ''], ['']])
 		}),
 	)
 
@@ -88,7 +85,8 @@ describe('encodeString', () => {
 			const rows = [['\uFEFFa', 'b\uFEFF']]
 			const text = yield* encodeRows(rows)
 			assert.strictEqual(text, '"\uFEFFa",b\uFEFF\r\n')
-			assert.deepStrictEqual(yield* Csv.parse(text), rows)
+			const parsedRows = yield* Csv.parse(text)
+			assert.deepStrictEqual(parsedRows, rows)
 		}),
 	)
 
@@ -102,8 +100,10 @@ describe('encodeString', () => {
 				]
 				const text = yield* encodeRows(rows, { comment: '#', recordDelimiter: '\n' })
 				assert.strictEqual(text, '"#a",b#,"#"\n" \t#x","#y",\n')
-				assert.deepStrictEqual(yield* Csv.parse(text, { comment: '#' }), rows)
-				assert.deepStrictEqual(yield* Csv.parse(text, { comment: '#', trim: true }), rows)
+				const parsedRows = yield* Csv.parse(text, { comment: '#' })
+				assert.deepStrictEqual(parsedRows, rows)
+				const trimmedRows = yield* Csv.parse(text, { comment: '#', trim: true })
+				assert.deepStrictEqual(trimmedRows, rows)
 			}),
 	)
 
@@ -112,17 +112,15 @@ describe('encodeString', () => {
 			const rows = [[' '], ['\t\u00A0'], ['a ']]
 			const text = yield* encodeRows(rows, { recordDelimiter: '\n' })
 			assert.strictEqual(text, '" "\n"\t\u00A0"\na \n')
-			assert.deepStrictEqual(yield* Csv.parse(text, { trim: true, skipEmptyLines: true }), [
-				[' '],
-				['\t\u00A0'],
-				['a'],
-			])
+			const trimmedRows = yield* Csv.parse(text, { trim: true, skipEmptyLines: true })
+			assert.deepStrictEqual(trimmedRows, [[' '], ['\t\u00A0'], ['a']])
 		}),
 	)
 
 	it.effect('writes fields that start with a comment character as they are without comment', () =>
 		Effect.gen(function* () {
-			assert.strictEqual(yield* encodeRows([['#a', ';b']], { delimiter: '\t' }), '#a\t;b\r\n')
+			const text = yield* encodeRows([['#a', ';b']], { delimiter: '\t' })
+			assert.strictEqual(text, '#a\t;b\r\n')
 		}),
 	)
 
@@ -131,7 +129,8 @@ describe('encodeString', () => {
 			const options = { comment: "'", escapeFormulae: true } as const
 			const text = yield* encodeRows([['=1', 'a']], options)
 			assert.strictEqual(text, `"'=1",a\r\n`)
-			assert.deepStrictEqual(yield* Csv.parse(text, options), [["'=1", 'a']])
+			const parsedRows = yield* Csv.parse(text, options)
+			assert.deepStrictEqual(parsedRows, [["'=1", 'a']])
 		}),
 	)
 
@@ -161,7 +160,8 @@ describe('encodeString', () => {
 			const rows = [["it's", 'a\\b', 'c;d\\', 'e"f']]
 			const text = yield* encodeRows(rows, options)
 			assert.strictEqual(text, "'it\\'s';a\\b;'c;d\\\\';e\"f\r\n")
-			assert.deepStrictEqual(yield* Csv.parse(text, options), rows)
+			const parsedRows = yield* Csv.parse(text, options)
+			assert.deepStrictEqual(parsedRows, rows)
 		}),
 	)
 
@@ -170,7 +170,8 @@ describe('encodeString', () => {
 			const rows = [['a$b', 'c,d', '$&']]
 			const text = yield* encodeRows(rows, { quote: '$' })
 			assert.strictEqual(text, '$a$$b$,$c,d$,$$$&$\r\n')
-			assert.deepStrictEqual(yield* Csv.parse(text, { quote: '$' }), rows)
+			const parsedRows = yield* Csv.parse(text, { quote: '$' })
+			assert.deepStrictEqual(parsedRows, rows)
 		}),
 	)
 
@@ -219,14 +220,16 @@ describe('encodeString', () => {
 
 	it.effect('writes formulae as they are by default', () =>
 		Effect.gen(function* () {
-			assert.strictEqual(yield* encodeRows([['=1+2', '@A1']]), '=1+2,@A1\r\n')
+			const text = yield* encodeRows([['=1+2', '@A1']])
+			assert.strictEqual(text, '=1+2,@A1\r\n')
 		}),
 	)
 
 	it.effect('propagates upstream failures after the rows encoded so far', () =>
 		Effect.gen(function* () {
 			const { values, exit } = yield* collect(
-				Stream.concat(Stream.make(['a']), Stream.fail('boom' as const)).pipe(
+				Stream.make(['a']).pipe(
+					Stream.concat(Stream.fail('boom' as const)),
 					Stream.pipeThroughChannel(Csv.encodeString()),
 				),
 			)
@@ -459,7 +462,8 @@ describe('fromObjects', () => {
 	it.effect('propagates upstream failures after the rows converted so far', () =>
 		Effect.gen(function* () {
 			const { values, exit } = yield* collect(
-				Stream.concat(Stream.make({ a: '1' }), Stream.fail('boom' as const)).pipe(
+				Stream.make({ a: '1' }).pipe(
+					Stream.concat(Stream.fail('boom' as const)),
 					Stream.pipeThroughChannel(Csv.fromObjects({ columns: ['a'] })),
 				),
 			)
@@ -610,7 +614,7 @@ describe('encodeSchemaString', () => {
 				Schema.decode({
 					decode: SchemaGetter.passthrough(),
 					encode: SchemaGetter.transformEffect((n: number) =>
-						Effect.map(Effect.service(Scale), (scale) => n * scale),
+						Effect.service(Scale).pipe(Effect.map((scale) => n * scale)),
 					),
 				}),
 			)

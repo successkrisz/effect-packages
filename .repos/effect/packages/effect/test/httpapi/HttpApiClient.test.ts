@@ -1,9 +1,16 @@
 import { assert, describe, it } from "@effect/vitest"
 import { strictEqual } from "@effect/vitest/utils"
-import { Cause, Effect, Exit, Fiber, Redacted, Schema, Stream, Tracer } from "effect"
+import { Cause, Effect, Exit, Fiber, Redacted, Schema, SchemaTransformation, Stream, Tracer } from "effect"
 import { Sse } from "effect/encoding"
-import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http"
-import { HttpApi, HttpApiClient, HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api"
+import { HttpBody, HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http"
+import {
+  HttpApi,
+  HttpApiClient,
+  HttpApiEndpoint,
+  HttpApiGroup,
+  HttpApiMiddleware,
+  HttpApiSchema
+} from "effect/http-api"
 import { TestClock } from "effect/testing"
 
 describe("HttpApiClient", () => {
@@ -958,6 +965,41 @@ describe("HttpApiClient", () => {
       }))
   })
 
+  describe("fromGroup", () => {
+    it.effect("builds a group client with the HttpClient and client middleware from the context", () =>
+      Effect.gen(function*() {
+        class Auth extends HttpApiMiddleware.Service<Auth>()("Auth") {}
+        const Users = HttpApiGroup.make("users").add(
+          HttpApiEndpoint.get("getUser", "/users/:id", {
+            params: { id: Schema.String },
+            success: Schema.Struct({ id: Schema.String })
+          })
+        ).middleware(Auth)
+
+        let requestUrl: string | undefined
+        let middlewareGroup: HttpApiGroup.Top | undefined
+        const httpClient = HttpClient.make((request, url) =>
+          Effect.sync(() => {
+            requestUrl = url.toString()
+            return HttpClientResponse.fromWeb(request, Response.json({ id: "1" }))
+          })
+        )
+
+        const users = yield* HttpApiClient.fromGroup(Users, { baseUrl: "https://api.example.com" }).pipe(
+          Effect.provideService(HttpClient.HttpClient, httpClient),
+          Effect.provide(HttpApiMiddleware.layerClient(Auth, ({ group, next, request }) => {
+            middlewareGroup = group
+            return next(request)
+          }))
+        )
+        const user = yield* users.getUser({ params: { id: "1" } })
+
+        assert.deepStrictEqual(user, { id: "1" })
+        strictEqual(requestUrl, "https://api.example.com/users/1")
+        strictEqual<unknown>(middlewareGroup, Users)
+      }))
+  })
+
   it.effect("decodes single-value form response arrays with headers and declared errors", () =>
     Effect.gen(function*() {
       const Form = Schema.Struct({
@@ -1401,6 +1443,44 @@ describe("HttpApiClient", () => {
         strictEqual(capture.span.attributes.get("url.path"), "/REDACTED")
       }))
 
+    it.effect("keeps an outer endpoint's path redaction for an endpoint called from its middleware", () =>
+      Effect.gen(function*() {
+        class Auth extends HttpApiMiddleware.Service<Auth>()("Auth") {}
+        const Api = HttpApi.make("Api").add(
+          HttpApiGroup.make("test").add(
+            HttpApiEndpoint.get("secret", "/secret/:token", {
+              params: { token: Schema.RedactedFromValue(Schema.String) }
+            })
+          ).middleware(Auth)
+        )
+        const InnerApi = HttpApi.make("InnerApi").add(
+          HttpApiGroup.make("test").add(
+            HttpApiEndpoint.get("lookup", "/lookup/:id", { params: { id: Schema.String } })
+          )
+        )
+        const capture = captureRequest()
+        const inner = yield* HttpApiClient.makeWith(InnerApi, {
+          httpClient: capture.httpClient,
+          baseUrl: "http://test"
+        })
+        let innerPath: unknown
+        const authLayer = HttpApiMiddleware.layerClient(
+          Auth,
+          ({ next, request }) =>
+            Effect.flatMap(inner.test.lookup({ params: { id: "s3cret" }, responseMode: "response-only" }), () => {
+              innerPath = capture.span.attributes.get("url.path")
+              return next(request)
+            })
+        )
+        const client = yield* HttpApiClient.makeWith(Api, { httpClient: capture.httpClient, baseUrl: "http://test" })
+          .pipe(
+            Effect.provide(authLayer)
+          )
+
+        yield* capture.trace(client.test.secret({ params: { token: Redacted.make("s3cret") } }))
+        strictEqual(innerPath, "/REDACTED")
+      }))
+
     it.effect("redacts Redacted path params in client error messages and JSON while keeping plain params visible", () =>
       Effect.gen(function*() {
         const Api = HttpApi.make("Api").add(
@@ -1476,6 +1556,68 @@ describe("HttpApiClient", () => {
       yield* health({ responseMode: "response-only" })
 
       strictEqual(transformations, 1)
+    }))
+
+  it.effect("sends an optional NoContent payload only when it is supplied", () =>
+    Effect.gen(function*() {
+      const Api = HttpApi.make("Api").add(
+        HttpApiGroup.make("group").add(
+          HttpApiEndpoint.post("echo", "/echo", {
+            payload: [HttpApiSchema.NoContent, Schema.Struct({ name: Schema.String })]
+          })
+        )
+      )
+      const capture = captureRequest()
+      const client = yield* HttpApiClient.makeWith(Api, { baseUrl: "http://test", httpClient: capture.httpClient })
+
+      yield* client.group.echo({ payload: { name: "x" } })
+      assert.deepStrictEqual(capture.sent.body, HttpBody.text(`{"name":"x"}`, "application/json"))
+      yield* client.group.echo({ payload: undefined })
+      assert.deepStrictEqual(capture.sent.body, HttpBody.empty)
+      const error = yield* Effect.flip(client.group.echo({ payload: { name: 1 } as never }))
+      assert.ok(Schema.isSchemaError(error))
+    }))
+
+  it.effect("encodes a payload codec targeting Void using its wire schema", () =>
+    Effect.gen(function*() {
+      const Ping = Schema.String.pipe(
+        Schema.decodeTo(
+          Schema.Void,
+          SchemaTransformation.transform<void, string>({
+            decode: () => undefined,
+            encode: () => "ping"
+          })
+        )
+      )
+      const Api = HttpApi.make("Api").add(
+        HttpApiGroup.make("group").add(HttpApiEndpoint.post("ping", "/ping", { payload: Ping }))
+      )
+      const capture = captureRequest()
+      const client = yield* HttpApiClient.makeWith(Api, { baseUrl: "http://test", httpClient: capture.httpClient })
+
+      yield* client.group.ping({ payload: undefined })
+      assert.deepStrictEqual(capture.sent.body, HttpBody.text(`"ping"`, "application/json"))
+    }))
+
+  it.effect("runs checks on NoContent payloads", () =>
+    Effect.gen(function*() {
+      const Api = HttpApi.make("Api").add(
+        HttpApiGroup.make("group").add(
+          HttpApiEndpoint.post("echo", "/echo", {
+            payload: [
+              HttpApiSchema.NoContent.check(Schema.makeFilter(() => false)),
+              Schema.Struct({ name: Schema.String })
+            ]
+          })
+        )
+      )
+      const capture = captureRequest()
+      const client = yield* HttpApiClient.makeWith(Api, { baseUrl: "http://test", httpClient: capture.httpClient })
+
+      const error = yield* Effect.flip(client.group.echo({ payload: undefined }))
+      assert.ok(Schema.isSchemaError(error))
+      yield* client.group.echo({ payload: { name: "x" } })
+      assert.deepStrictEqual(capture.sent.body, HttpBody.text(`{"name":"x"}`, "application/json"))
     }))
 
   it.effect("encodes path parameters when executing requests", () =>
@@ -1583,6 +1725,72 @@ describe("HttpApiClient", () => {
 
       assert.deepStrictEqual(urls, [])
       assert.isTrue(exits.every(Exit.hasDies))
+    }))
+
+  it.effect("records the declared path template only on the endpoint request", () =>
+    Effect.gen(function*() {
+      class Auth extends HttpApiMiddleware.Service<Auth>()("Auth") {}
+
+      const Api = HttpApi.make("Api").add(
+        HttpApiGroup.make("users").add(
+          HttpApiEndpoint.get("get", "/users/:id", {
+            params: { id: Schema.String }
+          })
+        ).prefix("/v1").middleware(Auth)
+      )
+
+      const spans: Array<Tracer.NativeSpan> = []
+      const tracer = Tracer.make({
+        span(options) {
+          const span = new Tracer.NativeSpan(options)
+          spans.push(span)
+          return span
+        }
+      })
+
+      const transport = HttpClient.make((request, url) =>
+        Effect.succeed(HttpClientResponse.fromWeb(
+          request,
+          url.hostname === "localhost"
+            ? new Response(null, { status: 302, headers: { location: "http://other/tenants/7/v1/users/42" } })
+            : new Response(null, { status: 204 })
+        ))
+      )
+
+      // A helper request whose path ends with the endpoint's path
+      const authLayer = HttpApiMiddleware.layerClient(Auth, ({ next, request }) =>
+        Effect.flatMap(
+          transport.execute(HttpClientRequest.post("http://acl/v1/users/42")),
+          () => next(request)
+        ))
+
+      const client = yield* HttpApiClient.makeWith(Api, {
+        httpClient: HttpClient.followRedirects(transport),
+        baseUrl: "http://localhost/tenants/7"
+      }).pipe(Effect.provide(authLayer))
+
+      const call = client.users.get({ params: { id: "42" }, responseMode: "response-only" }).pipe(
+        Effect.provideService(Tracer.Tracer, tracer)
+      )
+      yield* call
+      yield* call.pipe(
+        Effect.provideService(HttpClient.SpanNameGenerator, (_, { template }) => `custom ${template}`)
+      )
+
+      assert.deepStrictEqual(
+        spans.filter((span) => span.kind === "client").map((span) => ({
+          name: span.name,
+          template: span.attributes.get("url.template")
+        })),
+        [
+          { name: "POST", template: undefined },
+          { name: "GET /v1/users/:id", template: "/v1/users/:id" },
+          { name: "GET", template: undefined },
+          { name: "custom undefined", template: undefined },
+          { name: "custom /v1/users/:id", template: "/v1/users/:id" },
+          { name: "custom undefined", template: undefined }
+        ]
+      )
     }))
 })
 
@@ -1707,7 +1915,9 @@ const ErrorContentTypeApi = HttpApi.make("ErrorContentTypeApi").add(
 // Records the client span and the request that reaches the wire.
 const captureRequest = () => {
   let span: Tracer.NativeSpan | undefined
-  let sent: { readonly url: string; readonly headers: Record<string, string> } | undefined
+  let sent:
+    | { readonly url: string; readonly headers: Record<string, string>; readonly body: HttpBody.HttpBody }
+    | undefined
   const tracer = Tracer.make({
     span(options) {
       span = new Tracer.NativeSpan(options)
@@ -1717,7 +1927,7 @@ const captureRequest = () => {
   return {
     httpClient: HttpClient.make((request, url) =>
       Effect.sync(() => {
-        sent = { url: url.toString(), headers: request.headers }
+        sent = { url: url.toString(), headers: request.headers, body: request.body }
         return HttpClientResponse.fromWeb(request, new Response(null, { status: 204 }))
       })
     ),

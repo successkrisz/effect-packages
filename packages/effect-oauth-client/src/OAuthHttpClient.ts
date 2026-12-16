@@ -11,7 +11,6 @@
 import {
 	type Config,
 	Context,
-	Data,
 	DateTime,
 	Duration,
 	Effect,
@@ -57,11 +56,14 @@ export const isAuthorizationError = (u: unknown): u is AuthorizationError =>
  * @since 1.0.0
  * @category errors
  */
-export class AuthorizationError extends Data.TaggedError('OAuthAuthorizationError')<{
-	readonly message: string
-	readonly code: 'credentials_error' | 'client_error' | 'unauthorized'
-	readonly cause?: unknown
-}> {
+export class AuthorizationError extends Schema.TaggedError<
+	AuthorizationError,
+	{ readonly brand: unique symbol }
+>()('OAuthAuthorizationError', {
+	message: Schema.String,
+	code: Schema.Literals(['credentials_error', 'client_error', 'unauthorized']),
+	cause: Schema.optionalKey(Schema.Unknown),
+}) {
 	readonly [AuthorizationErrorTypeId] = AuthorizationErrorTypeId
 }
 

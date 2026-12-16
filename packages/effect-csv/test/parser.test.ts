@@ -1,5 +1,5 @@
 import { assert, describe, it } from '@effect/vitest'
-import { Cause } from 'effect'
+import { Cause, String as Str } from 'effect'
 import type * as Csv from '../src/Csv.ts'
 import * as Parser from '../src/internal/parser.ts'
 import { type Outcome, parseChunks } from './utils.ts'
@@ -458,15 +458,15 @@ describe('parser', () => {
 				},
 				{
 					name: 'Infinity disables the limit',
-					input: 'a'.repeat(1000),
+					input: Str.repeat(1000)('a'),
 					options: max(Number.POSITIVE_INFINITY),
-					rows: [['a'.repeat(1000)]],
+					rows: [[Str.repeat(1000)('a')]],
 				},
 			])('$name', check)
 
 			it('defaults to 10 MiB', () => {
 				assert.strictEqual(Parser.defaultMaxRecordSize, 10 * 1024 * 1024)
-				const outcome = parseChunks(['a'.repeat(Parser.defaultMaxRecordSize), 'b'])
+				const outcome = parseChunks([Str.repeat(Parser.defaultMaxRecordSize)('a'), 'b'])
 				assert.deepStrictEqual(outcome.error, {
 					_tag: 'RecordTooLarge',
 					line: 1,

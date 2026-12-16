@@ -7,7 +7,7 @@
  *
  * @since 1.0.0
  */
-import { Context, Data, Effect, Layer, pipe } from 'effect'
+import { Context, Effect, Layer, pipe, Schema } from 'effect'
 import type {
 	APIGatewayAuthorizerHandler,
 	APIGatewayAuthorizerResult,
@@ -50,7 +50,10 @@ export class ApiGatewayAuthorizerEvent extends Context.Service<
  * @since 1.0.0
  * @category errors
  */
-export class UnauthorizedError extends Data.TaggedError('LambdaUnauthorizedError') {}
+export class UnauthorizedError extends Schema.TaggedError<
+	UnauthorizedError,
+	{ readonly brand: unique symbol }
+>()('LambdaUnauthorizedError', {}) {}
 
 /**
  * Convert an effectful authorization program into an `APIGatewayAuthorizerHandler`.
@@ -93,7 +96,6 @@ export const toLambdaHandler =
 	(event, context) =>
 		pipe(
 			effect,
-			// @effect-diagnostics-next-line strictEffectProvide:off -- Lambda handler IS the application entry point; the runtime invokes this function per-request
 			Effect.provide(
 				Layer.provideMerge(
 					Layer.sync(ApiGatewayAuthorizerEvent, () => event),

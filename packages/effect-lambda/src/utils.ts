@@ -3,7 +3,7 @@
  *
  * @since 1.0.0
  */
-import { Effect } from 'effect'
+import { Array as Arr, Effect, Record as Rec, String as Str } from 'effect'
 
 /**
  * Run an array of effects in parallel with unbounded concurrency, collecting `Result` values.
@@ -33,7 +33,7 @@ export type LowercaseKeys<T> = {
 
 /** @internal */
 export const lowercaseKeys = <T = unknown>(record: Record<string, T>) =>
-	Object.fromEntries(Object.entries(record).map(([k, v]) => [k.toLowerCase(), v]))
+	Rec.fromEntries(Arr.map(Rec.toEntries(record), ([k, v]) => [Str.toLowerCase(k), v]))
 
 /** @internal */
 export type ForbidKeys<K extends PropertyKey> = { [P in K]?: never }

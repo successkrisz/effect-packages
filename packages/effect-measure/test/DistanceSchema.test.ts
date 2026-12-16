@@ -15,12 +15,14 @@ it.effect('round-trips JSON fields in meters and kilometers', () =>
 		const trip = yield* Schema.decodeEffect(Trip)(json)
 
 		assert.isTrue(Distance.equals(trip.routeKm, trip.remainingMeters))
-		assert.strictEqual(yield* Schema.encodeEffect(Trip)(trip), json)
-		assert.strictEqual(yield* Schema.encodeEffect(Distance.FromMeters)(trip.routeKm), 1234)
-		assert.strictEqual(
-			yield* Schema.encodeEffect(DistanceModule.FromKilometers)(trip.remainingMeters),
-			1.234,
+		const encoded = yield* Schema.encodeEffect(Trip)(trip)
+		assert.strictEqual(encoded, json)
+		const encodedMeters = yield* Schema.encodeEffect(Distance.FromMeters)(trip.routeKm)
+		assert.strictEqual(encodedMeters, 1234)
+		const encodedKilometers = yield* Schema.encodeEffect(DistanceModule.FromKilometers)(
+			trip.remainingMeters,
 		)
+		assert.strictEqual(encodedKilometers, 1.234)
 	}),
 )
 
@@ -29,7 +31,8 @@ it.effect('validates only branded distance values with the domain schema', () =>
 		for (const construct of [Distance.meters, Distance.kilometers, Distance.miles]) {
 			const distance = Option.getOrThrow(construct(1))
 			assert.isTrue(DistanceModule.isDistance(distance))
-			assert.strictEqual(yield* Schema.decodeEffect(Distance.Schema)(distance), distance)
+			const decoded = yield* Schema.decodeEffect(Distance.Schema)(distance)
+			assert.strictEqual(decoded, distance)
 		}
 
 		const distance = Option.getOrThrow(Distance.meters(1))
@@ -48,17 +51,16 @@ it.effect('keeps fractional meter precision and accepts the finite number extrem
 		const fractionalKilometers = yield* Schema.decodeEffect(Distance.FromKilometers)(0.000000125)
 
 		assert.isTrue(Distance.equals(fractionalMeters, fractionalKilometers))
-		assert.strictEqual(
-			yield* Schema.encodeEffect(Distance.FromMeters)(fractionalKilometers),
-			0.000125,
-		)
+		const encodedMeters = yield* Schema.encodeEffect(Distance.FromMeters)(fractionalKilometers)
+		assert.strictEqual(encodedMeters, 0.000125)
 
 		for (const codec of [Distance.FromMeters, Distance.FromKilometers]) {
 			const decode = Schema.decodeEffect(codec)
 			const encode = Schema.encodeEffect(codec)
 			for (const value of [0, Number.MIN_VALUE, Number.MAX_VALUE]) {
 				const distance = yield* decode(value)
-				assert.strictEqual(yield* encode(distance), value)
+				const encoded = yield* encode(distance)
+				assert.strictEqual(encoded, value)
 			}
 		}
 	}),
@@ -79,6 +81,7 @@ it.effect('reports metric overflow and allows underflow to zero when encoding', 
 		const tiny = yield* Schema.decodeEffect(Distance.FromMeters)(Number.MIN_VALUE)
 
 		assert.isTrue(Result.isFailure(Schema.encodeResult(Distance.FromMeters)(large)))
-		assert.strictEqual(yield* Schema.encodeEffect(Distance.FromKilometers)(tiny), 0)
+		const encodedKilometers = yield* Schema.encodeEffect(Distance.FromKilometers)(tiny)
+		assert.strictEqual(encodedKilometers, 0)
 	}),
 )

@@ -1,5 +1,18 @@
 import { assert, describe, it } from '@effect/vitest'
-import { Arbitrary, Cause, Effect, Exit, Result, Schema, Stream } from 'effect'
+import {
+	Arbitrary,
+	Array as Arr,
+	Cause,
+	Effect,
+	Exit,
+	Number as Num,
+	Option,
+	Record as Rec,
+	Result,
+	Schema,
+	String as Str,
+	Stream,
+} from 'effect'
 import * as Csv from '../src/Csv.ts'
 import * as Parser from '../src/internal/parser.ts'
 import { type Outcome, parseChunks, reasonFields } from './utils.ts'
@@ -25,7 +38,7 @@ const Token = Schema.Literals([
 
 const text = (maxLength: number) =>
 	Arbitrary.array(Arbitrary.schema(Token), { maxLength }).pipe(
-		Arbitrary.map((tokens) => tokens.join('')),
+		Arbitrary.map((tokens) => Arr.join(tokens, '')),
 	)
 
 const chunks = Arbitrary.array(text(8), { maxLength: 12 })
@@ -35,37 +48,42 @@ const boolean = Arbitrary.schema(Schema.Boolean)
 /** Every decoding option, in every valid combination of the characters above. */
 const dialect: Arbitrary.Arbitrary<Csv.DecodeOptions> = Arbitrary.all({
 	delimiter: Arbitrary.schema(Schema.Literals([',', ';', '\t'])),
-	quote: Arbitrary.schema(Schema.NullOr(Schema.Literals(['"', "'"]))),
-	escape: Arbitrary.schema(Schema.UndefinedOr(Schema.Literal('\\'))),
-	comment: Arbitrary.schema(Schema.UndefinedOr(Schema.Literals(['#', '\\']))),
+	quote: Schema.Literals(['"', "'"]).pipe(Schema.NullOr, Arbitrary.schema),
+	escape: Schema.Literal('\\').pipe(Schema.UndefinedOr, Arbitrary.schema),
+	comment: Schema.Literals(['#', '\\']).pipe(Schema.UndefinedOr, Arbitrary.schema),
 	relaxColumnCount: boolean,
-	maxRecordSize: Arbitrary.schema(
-		Schema.UndefinedOr(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 12 }))),
+	maxRecordSize: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 12 })).pipe(
+		Schema.UndefinedOr,
+		Arbitrary.schema,
 	),
 	trim: boolean,
 	skipEmptyLines: boolean,
 	relaxQuotes: boolean,
 })
 
-const cuts = Arbitrary.schema(
-	Schema.Array(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1000 }))),
+const cuts = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1000 })).pipe(
+	Schema.Array,
+	Arbitrary.schema,
 )
 
 /** Start and end offsets of the pieces obtained by cutting `length` units at `positions`. */
 const pieces = (length: number, positions: ReadonlyArray<number>) => {
-	const sorted = positions.map((position) => position % (length + 1)).sort((a, b) => a - b)
-	return [0, ...sorted].map((start, i) => [start, sorted[i] ?? length] as const)
+	const sorted = Arr.sort(
+		Arr.map(positions, (position) => position % (length + 1)),
+		Num.Order,
+	)
+	return Arr.map([0, ...sorted], (start, i) => [start, sorted[i] ?? length] as const)
 }
 
 const splitString = (input: string, positions: ReadonlyArray<number>) =>
-	pieces(input.length, positions).map(([start, end]) => input.slice(start, end))
+	Arr.map(pieces(input.length, positions), ([start, end]) => Str.slice(start, end)(input))
 
 const splitBytes = (input: Uint8Array, positions: ReadonlyArray<number>) =>
-	pieces(input.length, positions).map(([start, end]) => input.subarray(start, end))
+	Arr.map(pieces(input.length, positions), ([start, end]) => input.subarray(start, end))
 
 const joined = (alphabet: ReadonlyArray<string>, maxLength: number) =>
 	Arbitrary.array(Arbitrary.schema(Schema.Literals(alphabet)), { maxLength }).pipe(
-		Arbitrary.map((tokens) => tokens.join('')),
+		Arbitrary.map((tokens) => Arr.join(tokens, '')),
 	)
 
 const field = Arbitrary.all({
@@ -92,7 +110,8 @@ const documentLine = Arbitrary.all({
 	commentText: joined(['a', ',', '"', '#', ' '], 4),
 })
 
-const lineBreakCount = (text: string) => text.match(/\r\n|\r|\n/g)?.length ?? 0
+const lineBreakCount = (text: string) =>
+	Option.getOrNull(Str.match(/\r\n|\r|\n/g)(text))?.length ?? 0
 
 /**
  * Well-formed records with 1 to 4 fields in a random dialect, where quoted
@@ -117,8 +136,8 @@ const makeRecords = (withLineOptions: boolean) =>
 			const comment = flags.comment ? '#' : undefined
 			const quote = (value: string) =>
 				escapeChar === '"'
-					? `"${value.replaceAll('"', '""')}"`
-					: `"${value.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`
+					? `"${Str.replaceAll('"', '""')(value)}"`
+					: `"${Str.replaceAll('"', '\\"')(Str.replaceAll('\\', '\\\\')(value))}"`
 			const pad = (whitespace: string) => (trim ? whitespace : '')
 			let input = ''
 			const rows: Array<Csv.Row> = []
@@ -131,13 +150,17 @@ const makeRecords = (withLineOptions: boolean) =>
 				}
 				const record = withLineOptions ? kind === 'record' : true
 				input += record
-					? fields
-							.map((f) => pad(f.before) + (f.quoted ? quote(f.value) : f.value) + pad(f.after))
-							.join(delimiter)
+					? Arr.join(
+							Arr.map(
+								fields,
+								(f) => pad(f.before) + (f.quoted ? quote(f.value) : f.value) + pad(f.after),
+							),
+							delimiter,
+						)
 					: pad(indent)
 				input += terminator
 				const row = record
-					? fields.map((f) => (trim && !f.quoted ? f.value.trim() : f.value))
+					? Arr.map(fields, (f) => (trim && !f.quoted ? Str.trim(f.value) : f.value))
 					: ['']
 				// A line that holds one unquoted field, empty after trimming, has no characters other than whitespace.
 				const quotedFirst = record && fields[0]?.quoted === true
@@ -226,7 +249,10 @@ describe('chunk invariance', () => {
 		({ document: { input, options, rows, line }, cuts }) => {
 			const expected: Outcome = { rows, error: { _tag: 'UnclosedQuote', line } }
 			assert.deepStrictEqual(parseChunks([input], options), expected)
-			assert.deepStrictEqual(parseChunks(input.split(''), options), expected)
+			assert.deepStrictEqual(
+				parseChunks(input.length === 0 ? [] : Str.split(input, ''), options),
+				expected,
+			)
 			assert.deepStrictEqual(parseChunks(splitString(input, cuts), options), expected)
 		},
 		{ arbitrary: { runs: 1000, size: 20 } },
@@ -239,7 +265,10 @@ describe('chunk invariance', () => {
 			const relaxed = { ...options, relaxColumnCount: true }
 			const expected = { rows, lines, error: undefined }
 			assert.deepStrictEqual(parseLines([input], relaxed), expected)
-			assert.deepStrictEqual(parseLines(input.split(''), relaxed), expected)
+			assert.deepStrictEqual(
+				parseLines(input.length === 0 ? [] : Str.split(input, ''), relaxed),
+				expected,
+			)
 			assert.deepStrictEqual(parseLines(splitString(input, cuts), relaxed), expected)
 		},
 		{ arbitrary: { runs: 1000, size: 20 } },
@@ -249,7 +278,10 @@ describe('chunk invariance', () => {
 		'parsing chunks matches parsing their concatenation',
 		{ chunks, options: dialect },
 		({ chunks, options }) => {
-			assert.deepStrictEqual(parseChunks(chunks, options), parseChunks([chunks.join('')], options))
+			assert.deepStrictEqual(
+				parseChunks(chunks, options),
+				parseChunks([Arr.join(chunks, '')], options),
+			)
 		},
 		{ arbitrary: { runs: 2000, size: 20 } },
 	)
@@ -258,7 +290,10 @@ describe('chunk invariance', () => {
 		'parsing one code unit at a time matches parsing the whole input',
 		{ input: text(60), options: dialect },
 		({ input, options }) => {
-			assert.deepStrictEqual(parseChunks(input.split(''), options), parseChunks([input], options))
+			assert.deepStrictEqual(
+				parseChunks(input.length === 0 ? [] : Str.split(input, ''), options),
+				parseChunks([input], options),
+			)
 		},
 		{ arbitrary: { runs: 2000, size: 20 } },
 	)
@@ -273,7 +308,7 @@ describe('chunk invariance', () => {
 					Stream.pipeThroughChannel(Csv.decodeString(options)),
 				),
 			)
-			assert.deepStrictEqual(outcome, parseChunks([chunks.join('')], options))
+			assert.deepStrictEqual(outcome, parseChunks([Arr.join(chunks, '')], options))
 		}),
 		{ arbitrary: { runs: 300, size: 20 } },
 	)
@@ -299,12 +334,12 @@ describe('chunk invariance', () => {
 		Effect.fnUntraced(function* ({ records: { input, options, rows } }) {
 			const [first] = rows
 			if (first === undefined) return
-			const columns = first.map((_, i) => `c${i}`)
+			const columns = Arr.map(first, (_, i) => `c${i}`)
 			const outcome = yield* runChannel(
 				Stream.fromIterable(rows).pipe(
 					Stream.rechunk(2),
 					Stream.pipeThroughChannel(Csv.toObjects({ columns })),
-					Stream.map(Object.values),
+					Stream.map(Rec.values),
 				),
 			)
 			assert.deepStrictEqual(outcome, parseChunks([input], options))
@@ -352,11 +387,11 @@ const table = Arbitrary.schema(Schema.Int.check(Schema.isBetween({ minimum: 1, m
 const encodeDialect: Arbitrary.Arbitrary<Csv.EncodeOptions> = Arbitrary.all({
 	delimiter: Arbitrary.schema(Schema.Literals([',', ';', '\t', '|'])),
 	quote: Arbitrary.schema(Schema.Literals(['"', "'", '$'])),
-	escape: Arbitrary.schema(Schema.UndefinedOr(Schema.Literal('\\'))),
+	escape: Schema.Literal('\\').pipe(Schema.UndefinedOr, Arbitrary.schema),
 	recordDelimiter: Arbitrary.schema(Schema.Literals(['\n', '\r\n'])),
 	quoteMode: Arbitrary.schema(Schema.Literals(['needed', 'all'])),
 	bom: boolean,
-	comment: Arbitrary.schema(Schema.UndefinedOr(Schema.Literals(['#', '=']))),
+	comment: Schema.Literals(['#', '=']).pipe(Schema.UndefinedOr, Arbitrary.schema),
 })
 
 /**
@@ -395,8 +430,11 @@ describe('round trip', () => {
 				trim: true,
 			})
 			// A field is either quoted and kept, or unquoted and trimmed; map trimmed fields back to the original.
-			const untrimmed = outcome.rows.map((row, i) =>
-				row.map((value, j) => (value === rows[i]?.[j]?.trim() ? rows[i]?.[j] : value)),
+			const untrimmed = Arr.map(outcome.rows, (row, i) =>
+				Arr.map(row, (value, j) => {
+					const original = rows[i]?.[j]
+					return original !== undefined && value === Str.trim(original) ? original : value
+				}),
 			)
 			assert.deepStrictEqual({ rows: untrimmed, error: outcome.error }, { rows, error: undefined })
 		},
@@ -429,7 +467,7 @@ describe('round trip', () => {
 				Stream.pipeThroughChannel(Csv.encode(options)),
 				Stream.runCollect,
 			)
-			const bytes = new Uint8Array(chunks.flatMap((chunk) => [...chunk]))
+			const bytes = new Uint8Array(Arr.flatMap(chunks, (chunk) => [...chunk]))
 			const outcome = yield* runChannel(
 				Stream.fromIterable(splitBytes(bytes, cuts)).pipe(
 					Stream.rechunk(1),
@@ -445,7 +483,9 @@ describe('round trip', () => {
 		'toObjects gives back the objects converted by fromObjects',
 		{ rows: table },
 		Effect.fnUntraced(function* ({ rows }) {
-			const objects = rows.map((row) => Object.fromEntries(row.map((value, i) => [`c${i}`, value])))
+			const objects = Arr.map(rows, (row) =>
+				Rec.fromEntries(Arr.map(row, (value, i) => [`c${i}`, value])),
+			)
 			const decoded = yield* Stream.fromIterable(objects).pipe(
 				Stream.pipeThroughChannel(Csv.fromObjects()),
 				Stream.pipeThroughChannel(Csv.encodeString()),

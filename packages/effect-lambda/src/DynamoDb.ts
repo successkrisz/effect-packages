@@ -6,7 +6,7 @@
  *
  * @since 1.0.0
  */
-import { Context } from 'effect'
+import { Array as Arr, Context } from 'effect'
 import type { AwsDynamoDBRecord, AwsDynamoDBStreamEvent, Handler } from './aws.ts'
 import type { BatchResponse } from './common.ts'
 import { makeToHandler } from './makeToHandler.ts'
@@ -59,7 +59,7 @@ export class DynamoDbRecord extends Context.Service<DynamoDbRecord, AwsDynamoDBR
  * @category accessors
  */
 export const newImages = DynamoDbStreamEvent.useSync((event) =>
-	event.Records.map((record) => record.dynamodb?.NewImage),
+	Arr.map(event.Records, (record) => record.dynamodb?.NewImage),
 )
 
 /**

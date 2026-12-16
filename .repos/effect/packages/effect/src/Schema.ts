@@ -78,7 +78,6 @@ import * as Order from "./Order.ts"
 import * as Pipeable from "./Pipeable.ts"
 import * as Predicate from "./Predicate.ts"
 import * as Rational_ from "./Rational.ts"
-import type * as Record_ from "./Record.ts"
 import * as Redacted_ from "./Redacted.ts"
 import * as RegExp_ from "./RegExp.ts"
 import * as Result_ from "./Result.ts"
@@ -2571,8 +2570,8 @@ export interface toType<S extends Constraint> extends
     S["~type.mutability"],
     S["~type.optionality"],
     S["~type.constructor.default"],
-    S["~encoded.mutability"],
-    S["~encoded.optionality"]
+    S["~type.mutability"],
+    S["~type.optionality"]
   >
 {
   readonly "Type": S["Type"]
@@ -2611,8 +2610,8 @@ export interface toEncoded<S extends Constraint> extends
     SchemaAST.AST,
     toEncoded<S>,
     ReadonlyArray<Constraint>,
-    S["~type.mutability"],
-    S["~type.optionality"],
+    S["~encoded.mutability"],
+    S["~encoded.optionality"],
     S["~type.constructor.default"],
     S["~encoded.mutability"],
     S["~encoded.optionality"]
@@ -6048,9 +6047,10 @@ function toIssueEffect<A, R>(
  *
  * **Details**
  *
- * The key uses `optionalKey` on the encoded side, so it may be absent from the
- * input object but **not** `undefined`. The default value is specified in terms
- * of the `Encoded` type (before any decoding transformations).
+ * The key uses `optionalKey` on the encoded side. A present value, including
+ * `undefined` when the field's encoded schema accepts it, follows the field's
+ * usual decoding. The default is specified as an `Encoded` value and is
+ * applied before the field's decoding transformations.
  *
  * Options:
  *
@@ -6080,13 +6080,13 @@ export function withDecodingDefaultKey<S extends Constraint, R = never>(
   defaultValue: Effect.Effect<S["Encoded"], SchemaError, R>,
   options?: DecodingDefaultOptions
 ): (self: S) => withDecodingDefaultKey<S, R> {
+  const fallback = Effect.mapEager(toIssueEffect(defaultValue), Option_.some)
+  const decode = SchemaGetter.transformOptionalEffect((input: Option_.Option<S["Encoded"]>) =>
+    Option_.isSome(input) ? Effect.succeed(input) : fallback
+  )
   const encode = options?.encodingStrategy === "omit" ? SchemaGetter.omit() : SchemaGetter.passthrough()
-  return (self: S): withDecodingDefaultKey<S, R> => {
-    return optionalKey(toEncoded(self)).pipe(decodeTo(self, {
-      decode: SchemaGetter.withDefault(toIssueEffect(defaultValue)),
-      encode
-    }))
-  }
+  return (self: S): withDecodingDefaultKey<S, R> =>
+    optionalKey(toEncoded(self)).pipe(decodeTo(self, { decode, encode }))
 }
 /**
  * Type-level representation returned by {@link withDecodingDefaultTypeKey}.
@@ -6101,15 +6101,19 @@ export interface withDecodingDefaultTypeKey<S extends Constraint, R = never>
   readonly "Rebuild": withDecodingDefaultTypeKey<S, R>
 }
 /**
- * Makes a struct key optional on the `Encoded` side (`optionalKey`, so the
- * key may be absent but **not** `undefined`) and provides a default `Type`
- * value when the key is missing during decoding.
+ * Makes a struct key optional on the `Encoded` side and provides a default
+ * `Type` value when the key is still missing after the field's decoding
+ * transformations.
  *
  * **Details**
  *
  * Unlike {@link withDecodingDefaultKey}, the default value is specified in
  * terms of the `Type` (decoded) representation, so it does not need to go
  * through the decoding transformation.
+ *
+ * A present decoded value, including `undefined`, is preserved. If the field's
+ * decoding transformations turn a missing input key into a present value, the
+ * default is not applied.
  *
  * Options:
  *
@@ -14836,7 +14840,8 @@ export const SignaturePublicKey = <A extends Signature_.Algorithm>(algorithm: A)
 
 /**
  * Schema that decodes a raw public key into a `Signature.PublicKey`: 32 bytes
- * for Ed25519, or an uncompressed SEC1 point for ECDSA.
+ * for Ed25519, an uncompressed SEC1 point for ECDSA, or the FIPS 204 encoding
+ * for ML-DSA.
  *
  * **Details**
  *
@@ -14851,7 +14856,7 @@ export const SignaturePublicKey = <A extends Signature_.Algorithm>(algorithm: A)
  * @since 4.0.0
  */
 export const SignaturePublicKeyFromBytes = <
-  A extends Signature_.Ed25519 | Signature_.Ecdsa
+  A extends Signature_.Ed25519 | Signature_.Ecdsa | Signature_.MlDsa
 >(algorithm: A): decodeTo<SignaturePublicKey<A>, Uint8Array> =>
   cryptoKeyFromBytes(
     "SignaturePublicKeyFromBytes",
@@ -14930,7 +14935,7 @@ export const SignaturePrivateKey = <A extends Signature_.Algorithm>(algorithm: A
   )
 
 /**
- * Schema that decodes an Ed25519 seed into a `Signature.PrivateKey`.
+ * Schema that decodes an Ed25519 or ML-DSA seed into a `Signature.PrivateKey`.
  *
  * **Details**
  *
@@ -14946,7 +14951,7 @@ export const SignaturePrivateKey = <A extends Signature_.Algorithm>(algorithm: A
  * @since 4.0.0
  */
 export const SignaturePrivateKeyFromBytes = <
-  A extends Signature_.Ed25519
+  A extends Signature_.Ed25519 | Signature_.MlDsa
 >(algorithm: A, options?: CryptoKeyOptions): decodeTo<SignaturePrivateKey<A>, Uint8Array> =>
   cryptoKeyFromBytes(
     "SignaturePrivateKeyFromBytes",
@@ -16208,7 +16213,7 @@ export const Cookie: Cookie = declare(
 export interface Cookies extends
   declare<
     Cookies_.Cookies,
-    Record_.ReadonlyRecord<string, Cookies_.Cookie>
+    ReadonlyArray<Cookies_.Cookie>
   >
 {
   readonly "Rebuild": Cookies
@@ -16220,7 +16225,7 @@ export interface Cookies extends
  * **Details**
  *
  * JSON encoding uses `Set-Cookie` header strings, while isomorphic encoding uses
- * a readonly record of cookie values.
+ * the ordered array of cookies.
  *
  * @stability unstable
  * @category schemas
@@ -16244,9 +16249,9 @@ export const Cookies: Cookies = declare(
       ),
     toCodecIso: () =>
       link<Cookies_.Cookies>()(
-        Record(String, Cookie),
+        ArraySchema(Cookie),
         SchemaTransformation.transform({
-          decode: Cookies_.fromReadonlyRecord,
+          decode: Cookies_.fromIterable,
           encode: (cookies) => cookies.cookies
         })
       )

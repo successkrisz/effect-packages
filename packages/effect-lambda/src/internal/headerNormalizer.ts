@@ -1,16 +1,14 @@
+import { Array as Arr, Record as Rec, String as Str } from 'effect'
 import type { AwsAPIGatewayProxyEvent, AwsAPIGatewayProxyEventV2 } from '../aws.ts'
 
 /**
  * Normalize header keys to lowercase without mutating the input.
  */
 export const normalizeHeaders = (headers: { [key: string]: string | undefined }) =>
-	Object.keys(headers).reduce(
-		(acc, key) => {
-			acc[key.toLowerCase()] = headers[key]
-			return acc
-		},
-		{} as { [key: string]: string | undefined },
-	)
+	Arr.reduce(Rec.keys(headers), {} as { [key: string]: string | undefined }, (acc, key) => {
+		acc[Str.toLowerCase(key)] = headers[key]
+		return acc
+	})
 
 /**
  * Return a new event with lowercased `headers` and original `rawHeaders` preserved.

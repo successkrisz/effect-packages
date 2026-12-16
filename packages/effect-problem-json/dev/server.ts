@@ -2,7 +2,7 @@
 import { createServer } from 'node:http'
 import { NodeRuntime } from '@effect/platform-node'
 import * as NodeHttpServer from '@effect/platform-node/NodeHttpServer'
-import { Context, Effect, Layer, Schema } from 'effect'
+import { Array as Arr, Context, Effect, Layer, Option, Schema } from 'effect'
 import { HttpRouter, HttpServerResponse } from 'effect/http'
 import {
 	HttpApi,
@@ -19,17 +19,17 @@ import * as HttpApiProblemDetail from '../src/HttpApiProblemDetail.ts'
 // Schemas
 // ---------------------------------------------------------------------------
 
-class Todo extends Schema.Class<Todo>('Todo')({
+class Todo extends Schema.Class<Todo, { readonly brand: unique symbol }>('Todo')({
 	id: Schema.Finite,
 	title: Schema.String,
 	completed: Schema.Boolean,
 }) {}
 
-class CreateTodo extends Schema.Class<CreateTodo>('CreateTodo')({
+class CreateTodo extends Schema.Class<CreateTodo, { readonly brand: unique symbol }>('CreateTodo')({
 	title: Schema.String,
 }) {}
 
-class UpdateTodo extends Schema.Class<UpdateTodo>('UpdateTodo')({
+class UpdateTodo extends Schema.Class<UpdateTodo, { readonly brand: unique symbol }>('UpdateTodo')({
 	title: Schema.optional(Schema.String),
 	completed: Schema.optional(Schema.Boolean),
 }) {}
@@ -90,7 +90,9 @@ const TodoRepoLive = Layer.sync(TodoRepo)(() => {
 
 		create: (input: CreateTodo) =>
 			Effect.suspend(() => {
-				const duplicate = [...todos.values()].find((t) => t.title === input.title)
+				const duplicate = Option.getOrUndefined(
+					Arr.findFirst([...todos.values()], (t) => t.title === input.title),
+				)
 				if (duplicate !== undefined)
 					return Effect.fail(
 						new DuplicateTodoTitle({
@@ -258,4 +260,4 @@ Try it out:
   curl -X POST http://localhost:3000/middleware-validate -H 'Content-Type: application/json' -d '{"email":"bad","age":-1,"name":""}'  # caught by global middleware`)
 })
 
-NodeRuntime.runMain(Layer.launch(Layer.mergeAll(AppLive, Layer.effectDiscard(logStartup))))
+Layer.mergeAll(AppLive, Layer.effectDiscard(logStartup)).pipe(Layer.launch, NodeRuntime.runMain)
