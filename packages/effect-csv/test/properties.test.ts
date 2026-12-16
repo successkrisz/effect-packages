@@ -10,8 +10,8 @@ import {
 	Record as Rec,
 	Result,
 	Schema,
-	String as Str,
 	Stream,
+	String as Str,
 } from 'effect'
 import * as Csv from '../src/Csv.ts'
 import * as Parser from '../src/internal/parser.ts'
@@ -151,12 +151,12 @@ const makeRecords = (withLineOptions: boolean) =>
 				const record = withLineOptions ? kind === 'record' : true
 				input += record
 					? Arr.join(
-							Arr.map(
-								fields,
-								(f) => pad(f.before) + (f.quoted ? quote(f.value) : f.value) + pad(f.after),
-							),
-							delimiter,
-						)
+						Arr.map(
+							fields,
+							(f) => pad(f.before) + (f.quoted ? quote(f.value) : f.value) + pad(f.after),
+						),
+						delimiter,
+					)
 					: pad(indent)
 				input += terminator
 				const row = record
@@ -220,13 +220,13 @@ const parseLines = (chunks: Iterable<string>, options: Csv.DecodeOptions) => {
 	return { rows, lines, error: error === undefined ? undefined : reasonFields(error) }
 }
 
-const runChannel = Effect.fnUntraced(function* <E>(stream: Stream.Stream<Csv.Row, E>) {
+const runChannel = Effect.fnUntraced(function*<E>(stream: Stream.Stream<Csv.Row, E>) {
 	const rows: Array<Csv.Row> = []
 	const exit = yield* stream.pipe(
 		Stream.runForEach((row) =>
 			Effect.sync(() => {
 				rows.push(row)
-			}),
+			})
 		),
 		Effect.exit,
 	)
@@ -235,10 +235,9 @@ const runChannel = Effect.fnUntraced(function* <E>(stream: Stream.Stream<Csv.Row
 	assert.isTrue(Result.isSuccess(error), Cause.pretty(exit.cause))
 	return {
 		rows,
-		error:
-			Result.isSuccess(error) && Csv.isCsvError(error.success)
-				? reasonFields(error.success)
-				: undefined,
+		error: Result.isSuccess(error) && Csv.isCsvError(error.success)
+			? reasonFields(error.success)
+			: undefined,
 	} satisfies Outcome
 })
 
@@ -301,7 +300,7 @@ describe('chunk invariance', () => {
 	it.effect.prop(
 		'decodeString matches the parser on the whole input',
 		{ chunks, options: dialect },
-		Effect.fnUntraced(function* ({ chunks, options }) {
+		Effect.fnUntraced(function*({ chunks, options }) {
 			const outcome = yield* runChannel(
 				Stream.fromIterable(chunks).pipe(
 					Stream.rechunk(1),
@@ -316,7 +315,7 @@ describe('chunk invariance', () => {
 	it.effect.prop(
 		'decode matches the parser for any byte split',
 		{ input: text(40), cuts, options: dialect },
-		Effect.fnUntraced(function* ({ input, cuts, options }) {
+		Effect.fnUntraced(function*({ input, cuts, options }) {
 			const outcome = yield* runChannel(
 				Stream.fromIterable(splitBytes(new TextEncoder().encode(input), cuts)).pipe(
 					Stream.rechunk(1),
@@ -331,7 +330,7 @@ describe('chunk invariance', () => {
 	it.effect.prop(
 		'toObjects reports the rows and the field count mismatch of the strict parser',
 		{ records },
-		Effect.fnUntraced(function* ({ records: { input, options, rows } }) {
+		Effect.fnUntraced(function*({ records: { input, options, rows } }) {
 			const [first] = rows
 			if (first === undefined) return
 			const columns = Arr.map(first, (_, i) => `c${i}`)
@@ -350,7 +349,7 @@ describe('chunk invariance', () => {
 	it.effect.prop(
 		'parse matches the parser on the whole input',
 		{ input: text(60), options: dialect },
-		Effect.fnUntraced(function* ({ input, options }) {
+		Effect.fnUntraced(function*({ input, options }) {
 			const expected = parseChunks([input], options)
 			const exit = yield* Effect.exit(Csv.parse(input, options))
 			if (expected.error === undefined) {
@@ -379,7 +378,7 @@ const table = Arbitrary.schema(Schema.Int.check(Schema.isBetween({ minimum: 1, m
 	Arbitrary.flatMap((width) =>
 		Arbitrary.array(Arbitrary.array(encodedField, { minLength: width, maxLength: width }), {
 			maxLength: 6,
-		}),
+		})
 	),
 )
 
@@ -434,8 +433,7 @@ describe('round trip', () => {
 				Arr.map(row, (value, j) => {
 					const original = rows[i]?.[j]
 					return original !== undefined && value === Str.trim(original) ? original : value
-				}),
-			)
+				}))
 			assert.deepStrictEqual({ rows: untrimmed, error: outcome.error }, { rows, error: undefined })
 		},
 		{ arbitrary: { runs: 3000, size: 20 } },
@@ -448,7 +446,7 @@ describe('round trip', () => {
 			options: encodeDialect,
 			chunkSize: Arbitrary.schema(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 4 }))),
 		},
-		Effect.fnUntraced(function* ({ rows, options, chunkSize }) {
+		Effect.fnUntraced(function*({ rows, options, chunkSize }) {
 			const text = yield* Stream.fromIterable(rows).pipe(
 				Stream.rechunk(chunkSize),
 				Stream.pipeThroughChannel(Csv.encodeString(options)),
@@ -462,7 +460,7 @@ describe('round trip', () => {
 	it.effect.prop(
 		'decode gives back the rows encoded by encode for any byte split',
 		{ rows: table, options: encodeDialect, lossless: losslessDecodeOptions, cuts },
-		Effect.fnUntraced(function* ({ rows, options, lossless, cuts }) {
+		Effect.fnUntraced(function*({ rows, options, lossless, cuts }) {
 			const chunks = yield* Stream.fromIterable(rows).pipe(
 				Stream.pipeThroughChannel(Csv.encode(options)),
 				Stream.runCollect,
@@ -482,9 +480,10 @@ describe('round trip', () => {
 	it.effect.prop(
 		'toObjects gives back the objects converted by fromObjects',
 		{ rows: table },
-		Effect.fnUntraced(function* ({ rows }) {
-			const objects = Arr.map(rows, (row) =>
-				Rec.fromEntries(Arr.map(row, (value, i) => [`c${i}`, value])),
+		Effect.fnUntraced(function*({ rows }) {
+			const objects = Arr.map(
+				rows,
+				(row) => Rec.fromEntries(Arr.map(row, (value, i) => [`c${i}`, value])),
 			)
 			const decoded = yield* Stream.fromIterable(objects).pipe(
 				Stream.pipeThroughChannel(Csv.fromObjects()),

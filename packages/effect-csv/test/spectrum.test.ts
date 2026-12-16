@@ -49,7 +49,7 @@ const decodeChunks = (chunks: ReadonlyArray<Uint8Array>) =>
 		Stream.runCollect,
 	)
 
-const spectrum = Effect.gen(function* () {
+const spectrum = Effect.gen(function*() {
 	const fs = yield* FileSystem.FileSystem
 	const path = yield* Path.Path
 	const root = yield* path.fromFileUrl(new URL('../node_modules/csv-spectrum/', import.meta.url))
@@ -62,17 +62,16 @@ const spectrum = Effect.gen(function* () {
 
 layer(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer))('csv-spectrum', (it) => {
 	it.effect('covers every fixture', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const files = yield* (yield* spectrum).list
 			assert.deepStrictEqual(
 				[...files].sort(),
 				Arr.map([...fixtures, invalidFixture], (name) => `${name}.csv`).sort(),
 			)
-		}),
-	)
+		}))
 
 	it.effect.each(fixtures)('%s', (name) =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const { csv, json } = yield* spectrum
 			const bytes = yield* csv(name)
 			const expected = yield* Effect.flatMap(json(name), Schema.decodeUnknownEffect(Records))
@@ -80,11 +79,10 @@ layer(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer))('csv-spectrum', (it)
 			const byteByByte = yield* decodeChunks(Array.from(bytes, (byte) => Uint8Array.of(byte)))
 			assert.deepStrictEqual(toRecords(whole), expected)
 			assert.deepStrictEqual(byteByByte, whole)
-		}),
-	)
+		}))
 
 	it.effect(`${invalidFixture} fails on its bare quote`, () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const bytes = yield* (yield* spectrum).csv(invalidFixture)
 			const error = yield* Effect.flip(decodeChunks([bytes]))
 			assert.deepStrictEqual(reasonFields(error), {
@@ -92,6 +90,5 @@ layer(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer))('csv-spectrum', (it)
 				line: 2,
 				fieldIndex: 1,
 			})
-		}),
-	)
+		}))
 })

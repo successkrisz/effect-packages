@@ -1,9 +1,13 @@
 pre-commit:
   piped: true
   jobs:
+    - name: lint staged files
+      glob: '*.{js,jsx,ts,tsx,mjs,cjs}'
+      run: pnpm exec oxlint --fix --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
     - name: format staged files
-      glob: '*.{js,jsx,ts,tsx,css,md,json}'
-      run: pnpm exec biome check --write --no-errors-on-unmatched {staged_files}
+      glob: '*.{js,jsx,ts,tsx,mjs,cjs,json,jsonc}'
+      run: pnpm exec dprint fmt --allow-no-files {staged_files}
       stage_fixed: true
     - name: test related files
       glob: '*.{js,jsx,ts,tsx,css,md,json}'

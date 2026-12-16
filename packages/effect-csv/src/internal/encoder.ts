@@ -75,8 +75,8 @@ export const make = (options: EncodeOptions | undefined): Encoder => {
 		// A lone field that is empty or only whitespace is quoted, so that decoders that skip blank lines keep its
 		// record, even when they trim fields.
 		return quoteAll || needsQuotes.test(text) || (alone && blank.test(text))
-			? // @effect-diagnostics-next-line preferEffectString:off -- Runs for every quoted field; the replacer callback is faster than a replacement string and needs no `$` escaping.
-				quote + text.replace(escapable, prefixEscape) + quote
+			// @effect-diagnostics-next-line preferEffectString:off -- Runs for every quoted field; the replacer callback is faster than a replacement string and needs no `$` escaping.
+			? quote + text.replace(escapable, prefixEscape) + quote
 			: text
 	}
 

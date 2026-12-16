@@ -76,7 +76,7 @@ const lineBreaks = (row: Row): number => {
  *
  * @internal
  */
-export const makeLineCounter = (): ((row: Row) => number) => {
+export const makeLineCounter = (): (row: Row) => number => {
 	let line = 1
 	return (row) => {
 		const rowLine = line
@@ -172,10 +172,9 @@ const toRow = (names: ReadonlyArray<string>, record: CsvRecord): Row =>
  * @internal
  */
 export const makeRows = (options: FromObjectsOptions | undefined): Rows => {
-	let names =
-		options?.columns === undefined
-			? undefined
-			: validateColumns(options.columns, 'a non-empty array of names')
+	let names = options?.columns === undefined
+		? undefined
+		: validateColumns(options.columns, 'a non-empty array of names')
 	let headerPending = options?.header ?? true
 
 	const takeHeader = (): Row | undefined => {

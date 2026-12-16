@@ -1,5 +1,5 @@
-import { describe, expect, it } from '@effect/vitest'
 import { LambdaHandler } from '@effect-aws/lambda'
+import { describe, expect, it } from '@effect/vitest'
 import type { APIGatewayProxyEventV2, APIGatewayProxyResultV2, Context } from 'aws-lambda'
 import { Effect, Layer, Option, Schema } from 'effect'
 import { HttpServer } from 'effect/http'
@@ -150,14 +150,13 @@ const ItemsLive = HttpApiBuilder.group(api, 'items', (handlers) =>
 		.handle('getItem', ({ params }) =>
 			Effect.fail(
 				new HttpApiProblemDetail.NotFound({ detail: `Item with id ${params.id} was not found` }),
-			),
-		)
+			))
 		.handle('createItem', ({ payload }) => Effect.succeed(new Item({ id: 1, name: payload.name })))
 		.handle('crashItem', () => Effect.die(new Error('Unexpected failure')))
-		.handle('jsonConflict', () =>
-			Effect.succeed(new JsonConflictPayload({ message: 'Version conflict' })),
-		),
-)
+		.handle(
+			'jsonConflict',
+			() => Effect.succeed(new JsonConflictPayload({ message: 'Version conflict' })),
+		))
 
 const ApiLive = api.pipe(HttpApiBuilder.layer, Layer.provide([ItemsLive, HttpServer.layerServices]))
 
@@ -194,7 +193,7 @@ function invoke(
 describe('@effect-aws/lambda integration', () => {
 	describe('with HttpApiProblemDetail middleware', () => {
 		it.effect('returns normal JSON for a successful POST', () =>
-			Effect.gen(function* () {
+			Effect.gen(function*() {
 				const result = yield* invoke(handlerWithMiddleware, 'POST', '/items', {
 					name: 'Widget',
 					quantity: 5,
@@ -202,11 +201,10 @@ describe('@effect-aws/lambda integration', () => {
 
 				expect(result.statusCode).toBe(201)
 				expect(result.body).toMatchObject({ id: 1, name: 'Widget' })
-			}),
-		)
+			}))
 
 		it.effect('returns problem+json for a declared NotFound error', () =>
-			Effect.gen(function* () {
+			Effect.gen(function*() {
 				const result = yield* invoke(handlerWithMiddleware, 'GET', '/items/999')
 
 				expect(result.statusCode).toBe(404)
@@ -216,11 +214,10 @@ describe('@effect-aws/lambda integration', () => {
 					title: 'Not Found',
 					detail: 'Item with id 999 was not found',
 				})
-			}),
-		)
+			}))
 
 		it.effect('returns problem+json with RFC 9457 fields for declared errors', () =>
-			Effect.gen(function* () {
+			Effect.gen(function*() {
 				const result = yield* invoke(handlerWithMiddleware, 'GET', '/items/42')
 
 				expect(result.statusCode).toBe(404)
@@ -228,11 +225,10 @@ describe('@effect-aws/lambda integration', () => {
 				expect(result.body).toHaveProperty('title')
 				expect(result.body).toHaveProperty('status')
 				expect(result.body).toHaveProperty('detail')
-			}),
-		)
+			}))
 
 		it.effect('catches unhandled defects and returns 500 problem+json', () =>
-			Effect.gen(function* () {
+			Effect.gen(function*() {
 				const result = yield* invoke(handlerWithMiddleware, 'GET', '/items/crash')
 
 				expect(result.statusCode).toBe(500)
@@ -244,11 +240,10 @@ describe('@effect-aws/lambda integration', () => {
 				})
 				expect(result.rawBody).not.toContain('Unexpected failure')
 				expect(result.rawBody).not.toContain('stack')
-			}),
-		)
+			}))
 
 		it.effect('rewrites schema validation failures to 400 problem+json', () =>
-			Effect.gen(function* () {
+			Effect.gen(function*() {
 				const result = yield* invoke(handlerWithMiddleware, 'POST', '/items', {
 					bad: 'payload',
 				})
@@ -261,11 +256,10 @@ describe('@effect-aws/lambda integration', () => {
 					status: 400,
 					detail: 'The request did not match the expected schema',
 				})
-			}),
-		)
+			}))
 
 		it.effect('rewrites missing required fields to 400 problem+json', () =>
-			Effect.gen(function* () {
+			Effect.gen(function*() {
 				const result = yield* invoke(handlerWithMiddleware, 'POST', '/items', {})
 
 				expect(result.statusCode).toBe(400)
@@ -274,11 +268,10 @@ describe('@effect-aws/lambda integration', () => {
 					status: 400,
 					title: 'Bad Request',
 				})
-			}),
-		)
+			}))
 
 		it.effect('uses custom typePrefix when configured', () =>
-			Effect.gen(function* () {
+			Effect.gen(function*() {
 				const customHandler = LambdaHandler.fromHttpApi(
 					Layer.mergeAll(ApiLive, HttpApiProblemDetail.middleware({ typePrefix: '/api/errors/' })),
 				)
@@ -288,11 +281,10 @@ describe('@effect-aws/lambda integration', () => {
 				expect(result.body).toMatchObject({
 					type: '/api/errors/internal-server-error',
 				})
-			}),
-		)
+			}))
 
 		it.effect('does not alter successful responses', () =>
-			Effect.gen(function* () {
+			Effect.gen(function*() {
 				const result = yield* invoke(handlerWithMiddleware, 'POST', '/items', {
 					name: 'Test',
 					quantity: 1,
@@ -300,11 +292,10 @@ describe('@effect-aws/lambda integration', () => {
 
 				expect(result.statusCode).toBe(201)
 				expect(result.contentType).not.toContain('application/problem+json')
-			}),
-		)
+			}))
 
 		it.effect('does not relabel non-problem JSON errors as problem+json', () =>
-			Effect.gen(function* () {
+			Effect.gen(function*() {
 				const result = yield* invoke(handlerWithMiddleware, 'GET', '/items/json-conflict')
 
 				expect(result.statusCode).toBe(409)
@@ -313,13 +304,12 @@ describe('@effect-aws/lambda integration', () => {
 				expect(result.body).toMatchObject({
 					message: 'Version conflict',
 				})
-			}),
-		)
+			}))
 	})
 
 	describe('without HttpApiProblemDetail middleware (baseline)', () => {
 		it.effect('returns normal JSON for a successful POST', () =>
-			Effect.gen(function* () {
+			Effect.gen(function*() {
 				const result = yield* invoke(handlerWithoutMiddleware, 'POST', '/items', {
 					name: 'Widget',
 					quantity: 5,
@@ -327,11 +317,10 @@ describe('@effect-aws/lambda integration', () => {
 
 				expect(result.statusCode).toBe(201)
 				expect(result.body).toMatchObject({ id: 1, name: 'Widget' })
-			}),
-		)
+			}))
 
 		it.effect('still returns the RFC 9457 body for declared errors without middleware', () =>
-			Effect.gen(function* () {
+			Effect.gen(function*() {
 				const result = yield* invoke(handlerWithoutMiddleware, 'GET', '/items/999')
 
 				expect(result.statusCode).toBe(404)
@@ -342,33 +331,30 @@ describe('@effect-aws/lambda integration', () => {
 					status: 404,
 					detail: 'Item with id 999 was not found',
 				})
-			}),
-		)
+			}))
 
 		it.effect('does NOT catch defects as problem+json (no middleware safety net)', () =>
-			Effect.gen(function* () {
+			Effect.gen(function*() {
 				const result = yield* invoke(handlerWithoutMiddleware, 'GET', '/items/crash')
 
 				expect(result.statusCode).toBe(500)
 				expect(result.contentType ?? '').not.toContain('application/problem+json')
-			}),
-		)
+			}))
 
 		it.effect('leaves validation failures in the framework default 400 form', () =>
-			Effect.gen(function* () {
+			Effect.gen(function*() {
 				const result = yield* invoke(handlerWithoutMiddleware, 'POST', '/items', {
 					bad: 'payload',
 				})
 
 				expect(result.statusCode).toBe(400)
 				expect(result.contentType ?? '').not.toContain('application/problem+json')
-			}),
-		)
+			}))
 	})
 
 	describe('middleware value comparison (with vs without)', () => {
 		it.effect('middleware adds structured defect handling and validation rewriting', () =>
-			Effect.gen(function* () {
+			Effect.gen(function*() {
 				const withMw = yield* invoke(handlerWithMiddleware, 'GET', '/items/crash')
 				const withoutMw = yield* invoke(handlerWithoutMiddleware, 'GET', '/items/crash')
 				const withValidation = yield* invoke(handlerWithMiddleware, 'POST', '/items', {
@@ -394,7 +380,6 @@ describe('@effect-aws/lambda integration', () => {
 					expect(withoutMw.body).not.toHaveProperty('title')
 				}
 				expect(withoutValidation.contentType ?? '').not.toContain('application/problem+json')
-			}),
-		)
+			}))
 	})
 })

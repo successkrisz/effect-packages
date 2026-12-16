@@ -1,6 +1,6 @@
 # Setup Effect TSGo (TypeScript 7 + Effect v4 + pnpm 12)
 
-Configure this repository to use stable **TypeScript 7** patched with **`@effect/tsgo`** as the exclusive TypeScript engine for both the editor (LSP) and CLI (`typecheck` / `build`). Align Effect packages on the exact current **stable Effect v4** release and use **pnpm 12** workspace settings installed by Corepack. Wire every Effect language-service rule as an **`error`** so the entire ruleset blocks CI when idiomatic Effect v4 patterns drift.
+Configure this repository to use stable **TypeScript 7** patched with **`@effect/tsgo`** as the exclusive TypeScript engine for both the editor (LSP) and CLI (`typecheck` / `build`). Align Effect packages on the exact current **stable Effect v4** release and use **pnpm 12** workspace settings installed by Corepack. Wire every Effect language-service rule as an **`error`** in type-aware oxlint so the entire ruleset blocks CI when idiomatic Effect v4 patterns drift.
 
 **Execute this plan step-by-step. Do NOT skip verification. Stop and report if any step fails.**
 
@@ -178,9 +178,13 @@ Create `lefthook.yml`:
 pre-commit:
   piped: true
   jobs:
+    - name: lint staged files
+      glob: '*.{js,jsx,ts,tsx,mjs,cjs}'
+      run: pnpm exec oxlint --fix --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
     - name: format staged files
-      glob: '*.{js,jsx,ts,tsx,css,md,json}'
-      run: pnpm exec biome check --write --no-errors-on-unmatched {staged_files}
+      glob: '*.{js,jsx,ts,tsx,mjs,cjs,json,jsonc}'
+      run: pnpm exec dprint fmt --allow-no-files {staged_files}
       stage_fixed: true
     - name: test related files
       glob: '*.{js,jsx,ts,tsx,css,md,json}'
@@ -216,12 +220,12 @@ Add a `postinstall` script to the root `package.json` so the patch is re-applied
 ```jsonc
 {
   "scripts": {
-    "postinstall": "effect-tsgo patch || npx @effect/tsgo patch"
+    "postinstall": "effect-tsgo patch --oxlint || npx @effect/tsgo patch --oxlint"
   }
 }
 ```
 
-The `npx` fallback handles cold installs where the local bin symlink is not yet resolvable. Do not pass `--typescript-package @typescript/native-preview`; that belongs to the retired preview-package setup. Re-run `<pkg-manager> install` once to confirm `postinstall` succeeds idempotently.
+`--oxlint` also patches the installed `oxlint` binding and `oxlint-tsgolint` so the `effecttsgo/*` lint rules run (Phase 4). It validates the installed versions against the `@effect/tsgo` support table before changing anything. The `npx` fallback handles cold installs where the local bin symlink is not yet resolvable. Do not pass `--typescript-package @typescript/native-preview`; that belongs to the retired preview-package setup. Re-run `<pkg-manager> install` once to confirm `postinstall` succeeds idempotently.
 
 ---
 
@@ -257,7 +261,7 @@ Stable TypeScript 7 now provides the native compiler. The package is named `type
 **Caveat (check before removing):** some adjacent dev tooling may still demand a TS peer dep:
 - `vitest` + `@effect/vitest`: satisfied by the root `typescript` dependency.
 - `tsx` / `ts-node`: check peers.
-- `eslint-plugin-*` / `biome`: Biome does not need TypeScript, while ESLint typed rules do.
+- `oxlint` / `dprint`: neither needs the `typescript` package; oxlint's type-aware rules run on `oxlint-tsgolint`, which bundles its own TypeScript 7 build.
 - `@effect/language-service` (old v3 LSP path): **remove this too** — the patched compiler embeds it. Do not keep both.
 
 Run `<pkg-manager> install` and then `pnpm exec tsc --noEmit -p <any-tsconfig>` to confirm the patched stable compiler works.
@@ -311,7 +315,7 @@ leaf tsconfig.json
     → ./tsconfig.base.json    ← plugin defined here = SILENT NO-OP at the leaf
 ```
 
-…produces a silent no-op. The leaf inherits every other compiler option but not the plugin, so Effect diagnostics never fire and your CI looks green while nothing is being checked.
+…produces a silent no-op. The leaf inherits every other compiler option but not the plugin, so the editor loses Effect quick fixes and refactors. (Enforcement is unaffected: the Effect rules run through oxlint, which does not read the tsconfig plugin.)
 
 **The plugin must therefore live in the direct parent of every leaf — `tsconfig.lib.json`, not `tsconfig.base.json`.**
 
@@ -327,160 +331,41 @@ Decision table:
 
 Do NOT add the plugin to `tsconfig.dev.json` / `tsconfig.build.json` variants that already extend a base containing it — it would duplicate. Verify by resolving the `extends` chain first; note that because plugins only propagate one level, a `dev.json → leaf tsconfig.json → tsconfig.lib.json` chain already inherits the plugin correctly from the direct `./tsconfig.json` parent.
 
-### Plugin configuration — errors only, no warning tier
+### Plugin entry — editor features only
 
-This repo runs **every Effect language-service rule at `"error"`**, with `ignoreEffectSuggestionsInTscExitCode: false`. There is no soft/warning tier: the entire ruleset blocks `pnpm typecheck`. Lowering any rule severity requires deliberate justification in the commit. The only rules currently set to `"off"` are `apiStabilityLeak`, `unstableApiUsage`, `newSchemaClass`, and `missingPipeableSignature`; each carries its justification as a comment in `tsconfigs/tsconfig.lib.json`.
-
-Rationale: a warning tier trains humans and agents to ignore the signal. If a rule isn't load-bearing, remove it; if it is, make it fail the build.
-
-Paste this block verbatim into the target tsconfig (merge into existing `compilerOptions`; do not overwrite unrelated keys):
+The Effect diagnostics are enforced by oxlint (next section), so the tsconfig plugin only powers editor quick fixes, refactors, and completions. Turn its diagnostics off so nothing is reported twice:
 
 ```jsonc
 {
   "compilerOptions": {
-    "plugins": [
-      {
-        "name": "@effect/language-service",
-        "ignoreEffectSuggestionsInTscExitCode": false,
-        "diagnosticSeverity": {
-          "anyUnknownInErrorContext": "error",
-          // Off: public APIs intentionally expose `effect/http` and `effect/http-api` types, which Effect 4 marks `@stability unstable`.
-          "apiStabilityLeak": "off",
-          "classSelfMismatch": "error",
-          "duplicatePackage": "error",
-          "effectFnImplicitAny": "error",
-          "experimentalApiUsage": "error",
-          "floatingEffect": "error",
-          "floatingEffectInVitest": "error",
-          "genericEffectServices": "error",
-          "missingEffectContext": "error",
-          "missingEffectError": "error",
-          "missingLayerContext": "error",
-          "missingReturnYieldStar": "error",
-          "missingStarInYieldEffectGen": "error",
-          "nonObjectEffectServiceType": "error",
-          "obsoleteMatchImport": "error",
-          "obsoleteSchemaImport": "error",
-          "outdatedApi": "error",
-          "overriddenSchemaConstructor": "error",
-          "promiseInEffectSuccess": "error",
-          "schemaLiteralNonFinite": "error",
-          "schemaOpaqueInstanceMember": "error",
-          "unsafeEffectTypeAssertion": "error",
-          // Off: these libraries wrap `effect/http` and `effect/http-api`, which Effect 4 ships as `@stability unstable`.
-          "unstableApiUsage": "off",
-          "catchUnfailableEffect": "error",
-          "effectFnIife": "error",
-          "effectGenUsesAdapter": "error",
-          "effectInFailure": "error",
-          "effectInVoidSuccess": "error",
-          "globalErrorInEffectCatch": "error",
-          "globalErrorInEffectFailure": "error",
-          "layerMergeAllWithDependencies": "error",
-          "lazyEffect": "error",
-          "lazyPromiseInEffectSync": "error",
-          "leakingRequirements": "error",
-          "multipleEffectProvide": "error",
-          "preferUnsafeConstructor": "error",
-          "returnEffectInGen": "error",
-          "runEffectInsideEffect": "error",
-          "schemaSyncInEffect": "error",
-          "scopeInLayerEffect": "error",
-          "strictEffectProvide": "error",
-          "tryCatchInEffectGen": "error",
-          "unknownInEffectCatch": "error",
-          "abortControllerInEffect": "error",
-          "asyncFunction": "error",
-          "cryptoRandomUUID": "error",
-          "cryptoRandomUUIDInEffect": "error",
-          "extendsNativeError": "error",
-          "globalConsole": "error",
-          "globalConsoleInEffect": "error",
-          "globalDate": "error",
-          "globalDateInEffect": "error",
-          "globalFetch": "error",
-          "globalFetchInEffect": "error",
-          "globalRandom": "error",
-          "globalRandomInEffect": "error",
-          "globalTimers": "error",
-          "globalTimersInEffect": "error",
-          "instanceOfSchema": "error",
-          "newPromise": "error",
-          "nodeBuiltinImport": "error",
-          "preferSchemaOverJson": "error",
-          "processEnv": "error",
-          "processEnvInEffect": "error",
-          "schemaSync": "error",
-          "acquireReleaseDisposable": "error",
-          "allOfMapToForEach": "error",
-          "catchAllTagDispatchToCatchTag": "error",
-          "catchAllToMapError": "error",
-          "catchChainToFirstSuccessOf": "error",
-          "catchConditionalRefailToCatchIf": "error",
-          "catchDieToOrDie": "error",
-          "catchIfTagToCatchTag": "error",
-          "catchRefailToTapError": "error",
-          "catchTagToCatchReason": "error",
-          "catchToIgnore": "error",
-          "catchToOrElseSucceed": "error",
-          "deterministicKeys": "error",
-          "effectDoNotation": "error",
-          "effectFnOpportunity": "error",
-          "effectMapFlatten": "error",
-          "effectMapVoid": "error",
-          "effectSucceedWithVoid": "error",
-          "flatMapConditionalToFilterOrFail": "error",
-          "flatMapIgnoredParamToAndThen": "error",
-          "flatMapToMap": "error",
-          "mapSomeToAsSome": "error",
-          "matchEffectToMapBoth": "error",
-          "matchEffectToMatch": "error",
-          "missedPipeableOpportunity": "error",
-          "missingEffectServiceDependency": "error",
-          // Off: satisfying it requires adding dual (pipeable) overloads to the public API; upstream defaults it to off.
-          "missingPipeableSignature": "off",
-          "multipleCatchTag": "error",
-          "nestedEffectGenYield": "error",
-          // Off: `ProblemError` classes are typed with the schema shape as `Self`, so `make` returns a weaker type than `new`.
-          "newSchemaClass": "off",
-          "optionMatchToFromOption": "error",
-          "preferSchemaTypeProperty": "error",
-          "preferSucceedSomeOrNone": "error",
-          "preferTypedSchemaDecoder": "error",
-          "provideLayerSucceedToProvideService": "error",
-          "raceFirstWithSleepToTimeout": "error",
-          "redundantMapError": "error",
-          "redundantOrDie": "error",
-          "redundantSchemaTagIdentifier": "error",
-          "runOfExitToRunExit": "error",
-          "schemaNumber": "error",
-          "schemaStructWithTag": "error",
-          "schemaUnionOfLiterals": "error",
-          "serviceNotAsClass": "error",
-          "strictBooleanExpressions": "error",
-          "syncToSucceed": "error",
-          "timeoutCatchTagToTimeoutOrElse": "error",
-          "unnecessaryArrowBlock": "error",
-          "unnecessaryEffectGen": "error",
-          "unnecessaryFailYieldableError": "error",
-          "unnecessaryPipe": "error",
-          "unnecessaryPipeChain": "error",
-          "unnecessaryTypeofType": "error"
-        }
-      }
-    ]
+    "plugins": [{ "name": "@effect/language-service", "diagnostics": false }]
   }
 }
 ```
 
 Notes for the agent while editing tsconfigs:
 - Preserve formatting and existing options. Merge the `plugins` array; do not overwrite unrelated keys.
-- If a `plugins` array already exists and already contains `@effect/language-service`, replace that entry entirely with the block above.
+- If a `plugins` array already contains `@effect/language-service`, replace that entry entirely with the one above (drop any old `diagnosticSeverity` map — its rules move to oxlint).
 - Never duplicate plugin entries. If the plugin already lives in the direct parent shared tsconfig, do NOT re-add it in leaves.
-- This repo intentionally does **not** use a `refactors` / `diagnostics` / `quickinfo` / `completions` / `goto` / `renames` / `inlays` keyset — those default to `true` on recent `@effect/language-service` and specifying them adds drift with upstream.
-- This repo intentionally does **not** use an `overrides` block to bump severities inside `src/**`, because every rule is already at `"error"` repo-wide. If a downstream repo wants a split-severity model, use `overrides` as described in the `@effect/language-service` docs.
-- On every `@effect/tsgo` upgrade, compare the installed README's Diagnostic Status table with `diagnosticSeverity` and explicitly add new rules as `"error"`. Version `0.51.1` exposes 119 rules, including `apiStabilityLeak`, `unstableApiUsage`, `experimentalApiUsage`, and `floatingEffectInVitest`; relying only on defaults silently creates a mixed error/suggestion policy.
-- After editing, run the smoke test in Phase 6 — introducing a floating Effect should fail typecheck with `TS377001 effect(floatingEffect)`.
+
+### Effect rules in oxlint — errors only, no warning tier
+
+`@effect/tsgo` ships every Effect diagnostic as an oxlint rule (`effecttsgo/<kebab-name>`), run by a patched `oxlint-tsgolint` in type-aware mode. Install the exact versions listed in the installed `@effect/tsgo/README.md` "Supported Package Versions" table (for `@effect/tsgo@0.78.0`: `oxlint@1.97.0` and `oxlint-tsgolint@7.0.2009`), and patch them from `postinstall` (Phase 2).
+
+This repo runs **every Effect rule at `"error"`**. There is no soft/warning tier: the entire ruleset blocks `pnpm lint`. Lowering any rule severity requires deliberate justification in the commit. The only rules currently `"off"` are `api-stability-leak`, `unstable-api-usage`, `new-schema-class`, and `missing-pipeable-signature`; each carries its justification as a comment in `.oxlintrc.json`.
+
+Rationale: a warning tier trains humans and agents to ignore the signal. If a rule isn't load-bearing, remove it; if it is, make it fail the build.
+
+Layout (`.oxlintrc.json` is the source of truth — read it instead of copying a rule list from here):
+
+- `oxlint.base.json` — core oxlint plugins, the `correctness` category at `error`, and the repo's style rules.
+- `.oxlintrc.json` — extends `./oxlint.base.json` and `./node_modules/@effect/tsgo/oxlint-presets/strict.json` (type-aware mode, the `effecttsgo` plugin, every default-enabled rule at `error`), then lists every remaining opt-in Effect rule at `error` plus the four justified `off` rules.
+- Directories that are not Effect library code (`scripts/`, `compat/`, `fixtures/`, and test folders not yet covered by a tsconfig) get a nested `.oxlintrc.json` that extends only `oxlint.base.json`; oxlint uses the nearest config file.
+
+Notes:
+- Existing `// @effect-diagnostics-next-line <ruleName>:off -- <reason>` comments keep working under oxlint.
+- On every `@effect/tsgo` upgrade, diff the rules in `node_modules/@effect/tsgo/oxlint-schema.json` against `.oxlintrc.json` plus the `strict` preset and explicitly add new rules as `"error"`; relying only on the preset silently skips opt-in rules. Bump `oxlint` and `oxlint-tsgolint` in lockstep with the support table, or `effect-tsgo patch --oxlint` refuses to patch.
+- After editing, run the smoke test in Phase 6 — introducing a floating Effect should fail `pnpm lint` with `effecttsgo(floating-effect)`.
 
 ---
 
@@ -492,11 +377,10 @@ Create or merge `.vscode/settings.json`. This repo's exact contents:
 {
   "editor.codeActionsOnSave": {
     "source.fixAll": "never",
-    "source.fixAll.biome": "explicit",
-    "source.organizeImports": "never",
-    "source.organizeImports.biome": "explicit"
+    "source.fixAll.oxc": "explicit",
+    "source.organizeImports": "never"
   },
-  "editor.defaultFormatter": "biomejs.biome",
+  "editor.defaultFormatter": "dprint.dprint",
   "editor.formatOnSave": true,
 
   "typescript.experimental.useTsgo": true,
@@ -513,15 +397,15 @@ Create or merge `.vscode/settings.json`. This repo's exact contents:
 Key points:
 - `typescript.experimental.useTsgo: true` routes the LSP through the native TypeScript 7 engine.
 - `typescript.tsdk: "node_modules/typescript/lib"` pins the editor to the patched local compiler so every contributor gets the same diagnostics.
-- `typescript.tsserver.experimental.enableProjectDiagnostics: true` is required so the Effect LSP sees missing context / unused values on files you haven't opened.
-- `typescript.tsserver.useSyntaxServer: "never"` — use this, not the deprecated `useSeparateSyntaxServer`. The separate syntax server strips the plugin's diagnostics in some editor code paths; disabling it forces every query through the semantic server where the plugin runs.
-- Biome-related keys must be preserved — this repo formats & organizes imports via Biome, not the TS server. Merge, don't replace.
+- `typescript.tsserver.experimental.enableProjectDiagnostics: true` reports TypeScript errors for files you haven't opened. Effect rule diagnostics do not come from the TS server (the plugin has `diagnostics: false`); they show through the oxc extension.
+- `typescript.tsserver.useSyntaxServer: "never"` — use this, not the deprecated `useSeparateSyntaxServer`. It forces every query through the semantic server where the Effect plugin's quick fixes and refactors run.
+- oxc and dprint keys must be preserved — this repo formats and sorts imports via dprint and applies lint fixes via the oxc extension, not the TS server. Merge, don't replace. The oxc extension runs the project's patched `oxlint --lsp` and reads `options.typeAware` from `.oxlintrc.json`, so the Effect diagnostics show in the editor through it.
 
 Create `.vscode/extensions.json` to recommend the required extension:
 
 ```jsonc
 {
-  "recommendations": ["TypeScriptTeam.native-preview", "biomejs.biome"]
+  "recommendations": ["TypeScriptTeam.native-preview", "oxc.oxc-vscode", "dprint.dprint"]
 }
 ```
 
@@ -540,10 +424,11 @@ pnpm exec tsc --version             # Must end in "+effect-tsgo.<sha>"
 pnpm exec tsc --noEmit -p <a-tsconfig> # Typechecks successfully
 <pkg-manager> run typecheck         # All packages typecheck through patched tsc
 <pkg-manager> run test              # Tests still pass
-<pkg-manager> run format            # Formatting/config validation passes
+<pkg-manager> run format            # oxlint --fix + dprint fmt
+<pkg-manager> run lint              # oxlint (Effect rules) + dprint check
 ```
 
-**Plugin-is-actually-loaded smoke test.** The extends-propagation gotcha fails silently, so this check is non-negotiable. Drop this into a leaf package's `src/`:
+**Effect-rules-are-actually-running smoke test.** An unpatched oxlint silently skips the `effecttsgo/*` rules, so this check is non-negotiable. Drop this into a leaf package's `src/`:
 
 ```ts
 import { Effect } from "effect"
@@ -553,11 +438,11 @@ export const check = () => {
 }
 ```
 
-Run `pnpm exec tsc -p <leaf-tsconfig>` — it **must** fail with `TS377001 effect(floatingEffect)`. If it passes, the plugin is not being loaded; revisit Phase 4 and make sure the plugin block lives in the **direct** parent of the leaf, not two levels up.
+Run `pnpm lint` — it **must** fail with `effecttsgo(floating-effect)`, while `pnpm typecheck` passes (the tsconfig plugin has `diagnostics: false`). If lint passes, oxlint is not patched; rerun `pnpm exec effect-tsgo patch --oxlint` and check the installed `oxlint` / `oxlint-tsgolint` versions against the `@effect/tsgo` support table.
 
 Revert the smoke-test file before committing.
 
-If the repo has `format` / `lint` scripts, run them and commit any autoformat changes.
+Run `format` and commit any autoformat changes.
 
 If any script still references the obsolete `tsgo` binary or any file references `@typescript/native-preview`, fix it.
 
@@ -571,8 +456,8 @@ Append a short section to the repo's `AGENTS.md` (or `CLAUDE.md`, whichever exis
 ## TypeScript toolchain
 
 - This repo compiles and typechecks with stable `typescript` v7 patched by `@effect/tsgo` (config in `tsconfigs/`). If `pnpm exec tsc --version` does not end in `+effect-tsgo.*`, run `pnpm exec effect-tsgo patch`.
-- Every Effect language-service rule is set to `error`, with `ignoreEffectSuggestionsInTscExitCode: false` — there is no soft/warning tier, the entire ruleset blocks `pnpm typecheck`. Lowering any rule severity requires deliberate justification in the commit.
-- The plugin block lives in `tsconfigs/tsconfig.lib.json`, NOT in `tsconfig.base.json`, because `compilerOptions.plugins` may not propagate through a two-level `extends` chain. When adding a new variant in `tsconfigs/`, either extend `tsconfig.lib.json` from it or duplicate the plugin block — see `tsconfigs/README.md` for the smoke test.
+- Linting is oxlint and formatting is dprint. The Effect language-service rules are enforced by oxlint (`effect-tsgo patch --oxlint` in `postinstall`); `.oxlintrc.json` sets every Effect rule to `error` — there is no soft/warning tier, the entire ruleset blocks `pnpm lint`. Lowering any rule severity requires deliberate justification in the commit.
+- The tsconfig plugin entry (`"diagnostics": false`, editor features only) lives in `tsconfigs/tsconfig.lib.json`, NOT in `tsconfig.base.json`, because `compilerOptions.plugins` may not propagate through a two-level `extends` chain. See `tsconfigs/README.md` for the lint smoke test.
 - Effect v4 packages are pinned to one exact aligned release in the pnpm catalog. Published packages depend on `effect@^4.0.0` and import HTTP from `effect/http` and `effect/http-api`.
 - pnpm is pinned with Corepack in the root `packageManager` field (`pnpm@12.11.2`). Build-script exceptions stay explicit and narrowly scoped in `pnpm-workspace.yaml` `allowBuilds`.
 - Lefthook owns pre-commit hooks via `lefthook.yml`; do not reintroduce Husky or lint-staged. Its install script is explicitly allowed in `allowBuilds`.
@@ -599,7 +484,7 @@ Produce a concise summary for the user covering:
 - Scripts migrated from `tsgo` → patched TypeScript 7's `tsc` (leaf scripts + root orchestrator).
 - Whether `@typescript/native-preview` was removed from manifests, lockfile, patch commands, editor settings, and documentation.
 - Whether the old `@effect/language-service` standalone package was removed.
-- Total number of Effect diagnostics enabled (count from the `diagnosticSeverity` object). All should be `"error"` in this repo's model, except the justified `"off"` rules listed in Phase 4.
-- Confirmation the floating-effect smoke test fails typecheck in at least one leaf (proving the plugin is live).
+- Total number of Effect rules enabled (the `strict` preset plus the opt-in rules in `.oxlintrc.json`). All should be `"error"` in this repo's model, except the justified `"off"` rules listed in Phase 4.
+- Confirmation the floating-effect smoke test fails `pnpm lint` in at least one leaf (proving the patched oxlint is live).
 - Any rules the agent decided to downgrade from `error` and the commit-level justification.
 - Suggested follow-up: reload the VS Code window so the TSGo extension picks up `node_modules/typescript/lib`.

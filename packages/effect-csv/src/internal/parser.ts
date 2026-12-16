@@ -305,13 +305,12 @@ export const make = (options: DecodeOptions | undefined, onRow: OnRow): Parser =
 					if (nextQuote < i) nextQuote = find(quote ?? '', i)
 					if (nextEscape < i) nextEscape = find(escapeChar, i)
 					const end = Math.min(nextQuote, nextEscape)
-					for (let from = i; ; ) {
+					for (let from = i;;) {
 						if (nextCR < from) nextCR = find('\r', from)
 						if (nextLF < from) nextLF = find('\n', from)
 						const lineBreak = Math.min(nextCR, nextLF)
 						if (lineBreak >= end) break
-						const isCRLF =
-							lineBreak === nextLF &&
+						const isCRLF = lineBreak === nextLF &&
 							(lineBreak === 0 ? previousChunkEndsWithCR : chunk.charCodeAt(lineBreak - 1) === CR)
 						if (!isCRLF) line++
 						from = lineBreak + 1
@@ -383,8 +382,9 @@ export const make = (options: DecodeOptions | undefined, onRow: OnRow): Parser =
 		if ((state === Unquoted || state === Quoted) && segmentStart < length) {
 			parts.push(chunk.slice(segmentStart, length))
 		}
-		recordSize =
-			state === RecordStart || state === AfterCR || state === Comment ? 0 : length - recordStart
+		recordSize = state === RecordStart || state === AfterCR || state === Comment
+			? 0
+			: length - recordStart
 		previousChunkEndsWithCR = chunk.charCodeAt(length - 1) === CR
 		return undefined
 	}

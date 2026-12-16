@@ -1,6 +1,6 @@
 # effect-packages
 
-[![CI](https://github.com/successkrisz/effect-packages/actions/workflows/ci.yml/badge.svg)](https://github.com/successkrisz/effect-packages/actions/workflows/ci.yml) [![Checked with Biome](https://img.shields.io/badge/Checked_with-Biome-60a5fa?style=flat&logo=biome)](https://biomejs.dev)
+[![CI](https://github.com/successkrisz/effect-packages/actions/workflows/ci.yml/badge.svg)](https://github.com/successkrisz/effect-packages/actions/workflows/ci.yml) [![Linted with oxlint](https://img.shields.io/badge/linted_with-oxlint-32f3e9?style=flat&logo=oxc)](https://oxc.rs)
 
 Useful Effect libraries
 

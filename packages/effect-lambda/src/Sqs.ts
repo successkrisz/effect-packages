@@ -59,7 +59,7 @@ export class SqsRecord extends Context.Service<SqsRecord, AwsSQSRecord>()(
  * @category accessors
  */
 export const messageBodies = SqsEvent.useSync((event) =>
-	Arr.map(event.Records, (record) => record.body),
+	Arr.map(event.Records, (record) => record.body)
 )
 
 /**
@@ -80,7 +80,6 @@ export const messageBodies = SqsEvent.useSync((event) =>
  */
 export const toLambdaHandler = makeToHandler<
 	typeof SqsEvent,
-	// biome-ignore lint/suspicious/noConfusingVoidType: SQS handler return type is void | BatchResponse
 	void | BatchResponse
 >(SqsEvent)
 
@@ -106,11 +105,12 @@ export const toLambdaHandler = makeToHandler<
 export const recordProcessorAdapter = <R = SqsRecord, E = never>(
 	effect: Effect.Effect<void, E, R>,
 ): Effect.Effect<BatchResponse, never, SqsEvent | Exclude<R, SqsRecord>> =>
-	Effect.gen(function* () {
+	Effect.gen(function*() {
 		const { Records } = yield* SqsEvent
 
-		const effects = Arr.map(Records, (record) =>
-			effect.pipe(Effect.provideService(SqsRecord, record)),
+		const effects = Arr.map(
+			Records,
+			(record) => effect.pipe(Effect.provideService(SqsRecord, record)),
 		)
 		const results = yield* Effect.all(effects, {
 			concurrency: 1,

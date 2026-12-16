@@ -1,0 +1,17 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"plugins": ["eslint", "typescript", "unicorn", "oxc"],
+	"categories": {
+		"correctness": "error"
+	},
+	"rules": {
+		"eslint/default-param-last": "error",
+		"eslint/no-else-return": "error",
+		"eslint/no-param-reassign": "error",
+		"eslint/one-var": ["error", "never"],
+		"typescript/no-inferrable-types": "error",
+		"typescript/prefer-as-const": "error",
+		"typescript/prefer-enum-initializers": "error",
+		"unicorn/prefer-number-properties": "error"
+	}
+}

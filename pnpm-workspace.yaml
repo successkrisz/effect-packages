@@ -26,6 +26,7 @@ minimumReleaseAgeExclude:
   - vitest@4.1.11
 
 allowBuilds:
+  dprint: false
   esbuild: true
   lefthook: true
   msgpackr-extract: false

@@ -1,0 +1,4 @@
+{
+	// Plain Node scripts and consumer fixtures, not Effect library code: base rules only.
+	"extends": ["../oxlint.base.json"]
+}

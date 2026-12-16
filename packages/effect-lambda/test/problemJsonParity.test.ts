@@ -28,7 +28,7 @@ describe('problem+json parity with @ballatech/effect-problem-json', () => {
 	})
 
 	it.effect('emits validation problems with the same shape', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const error = yield* makeSchemaError
 			const lambda = yield* badRequestFromSchemaError(error)
 			const reference = decodeServerResponseBody(
@@ -44,8 +44,7 @@ describe('problem+json parity with @ballatech/effect-problem-json', () => {
 			expect(lambdaBody.status).toBe(reference.body.status)
 			expect(lambdaBody.detail).toBe(reference.body.detail)
 			expect(lambdaBody.errors).toEqual(reference.body.errors)
-		}),
-	)
+		}))
 
 	it('emits the defect fallback with the same shape', () => {
 		const reference = decodeServerResponseBody(

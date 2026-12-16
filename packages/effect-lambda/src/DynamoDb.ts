@@ -59,7 +59,7 @@ export class DynamoDbRecord extends Context.Service<DynamoDbRecord, AwsDynamoDBR
  * @category accessors
  */
 export const newImages = DynamoDbStreamEvent.useSync((event) =>
-	Arr.map(event.Records, (record) => record.dynamodb?.NewImage),
+	Arr.map(event.Records, (record) => record.dynamodb?.NewImage)
 )
 
 /**
@@ -80,7 +80,6 @@ export const newImages = DynamoDbStreamEvent.useSync((event) =>
  */
 export const toLambdaHandler = makeToHandler<
 	typeof DynamoDbStreamEvent,
-	// biome-ignore lint/suspicious/noConfusingVoidType: DDB handler return type is void | BatchResponse
 	void | BatchResponse
 >(DynamoDbStreamEvent)
 

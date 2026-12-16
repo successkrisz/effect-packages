@@ -1,15 +1,16 @@
 import type * as Csv from '../src/Csv.ts'
 import * as Parser from '../src/internal/parser.ts'
 
-export type ReasonFields = { readonly _tag: Csv.CsvErrorReason['_tag'] } & Readonly<
-	Record<string, unknown>
->
+export type ReasonFields =
+	& { readonly _tag: Csv.CsvErrorReason['_tag'] }
+	& Readonly<Record<string, unknown>>
 
 export interface Outcome {
 	readonly rows: ReadonlyArray<Csv.Row>
 	readonly error: ReasonFields | undefined
 }
 
+// oxlint-disable-next-line typescript/no-misused-spread -- copies the reason's own fields for structural assertions; its iterator is irrelevant here
 export const reasonFields = (error: Csv.CsvError): ReasonFields => ({ ...error.reason })
 
 /** Runs the pure parser over `chunks`, keeping the rows decoded before any error. */

@@ -22,7 +22,7 @@ class OAuthHttpClient extends Context.Service<OAuthHttpClient, OAuthClient.Clien
 ) {}
 
 const createProgram = (credentials: OAuthClient.Credentials) =>
-	Effect.gen(function* () {
+	Effect.gen(function*() {
 		const client = yield* OAuthClient.make(credentials)
 		return yield* client
 			.get('https://api.example.com/secret-foo')
@@ -79,7 +79,7 @@ describe('OAuthClient', () => {
 		const request = OAuthHttpClient.use((client) =>
 			client
 				.get('https://api.example.com/secret-foo')
-				.pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(FooSchema)), Effect.scoped),
+				.pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(FooSchema)), Effect.scoped)
 		)
 
 		expect(fetch.mock.calls.length).toBe(0)
@@ -95,11 +95,11 @@ describe('OAuthClient', () => {
 	})
 
 	it.effect('should refresh token when cache ttl elapses', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			const request = OAuthHttpClient.use((client) =>
 				client
 					.get('https://api.example.com/secret-foo')
-					.pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(FooSchema)), Effect.scoped),
+					.pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(FooSchema)), Effect.scoped)
 			)
 
 			yield* request
@@ -108,8 +108,7 @@ describe('OAuthClient', () => {
 
 			expect(fetch.mock.calls.filter((c) => c[0].href.includes('token')).length).toBe(2)
 			expect(fetch.mock.calls.filter((c) => c[0].href.includes('secret-foo')).length).toBe(2)
-		}).pipe(Effect.provide(makeOAuthLayer({ ...baseCredentials, ttl: Duration.millis(1) }, fetch))),
-	)
+		}).pipe(Effect.provide(makeOAuthLayer({ ...baseCredentials, ttl: Duration.millis(1) }, fetch))))
 
 	it('should fail with AuthorizationError on 401', async () => {
 		fetch.mockImplementation(async (url: URL) => {
@@ -168,7 +167,7 @@ describe('OAuthClient', () => {
 	})
 
 	it('should prepend baseUrl to outgoing requests', async () => {
-		const program = Effect.gen(function* () {
+		const program = Effect.gen(function*() {
 			const client = yield* OAuthClient.make({
 				...baseCredentials,
 				baseUrl: 'https://api.example.com',
@@ -187,7 +186,7 @@ describe('OAuthClient', () => {
 	})
 
 	it('makeFromConfig should resolve Config values and create an authenticated client', async () => {
-		const program = Effect.gen(function* () {
+		const program = Effect.gen(function*() {
 			const client = yield* OAuthClient.makeFromConfig({
 				clientId: Config.succeed('id123'),
 				clientSecret: Config.succeed(Redacted.make('secret')),
@@ -223,7 +222,7 @@ describe('OAuthClient', () => {
 		const program = OAuthClient.OAuthHttpClient.use((client) =>
 			client
 				.get('/secret-foo')
-				.pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(FooSchema)), Effect.scoped),
+				.pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(FooSchema)), Effect.scoped)
 		)
 
 		const result = await Effect.runPromise(program.pipe(Effect.provide(oauthLayer)))
@@ -242,7 +241,7 @@ describe('OAuthClient', () => {
 		const program = OAuthClient.OAuthHttpClient.use((client) =>
 			client
 				.get('/secret-foo')
-				.pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(FooSchema)), Effect.scoped),
+				.pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(FooSchema)), Effect.scoped)
 		)
 
 		const result = await Effect.runPromise(program.pipe(Effect.provide(oauthLayer)))

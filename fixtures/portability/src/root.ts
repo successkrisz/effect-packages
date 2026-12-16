@@ -44,7 +44,7 @@ export const dynamoDbHandler = DynamoDb.toLambdaHandler(DynamoDb.newImages.pipe(
 
 export const authorizerHandler = CustomAuthorizer.toLambdaHandler(
 	CustomAuthorizer.ApiGatewayAuthorizerEvent.use(() =>
-		Effect.fail(new CustomAuthorizer.UnauthorizedError()),
+		Effect.fail(new CustomAuthorizer.UnauthorizedError())
 	),
 )
 

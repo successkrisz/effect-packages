@@ -335,7 +335,7 @@ const parseWith = <A, IE, Done>(
 				},
 			)
 			return pull
-		}),
+		})
 	)
 
 /**
@@ -484,7 +484,7 @@ export const toObjects = <IE = never, Done = unknown>(
 				})
 			})
 			return pull
-		}),
+		})
 	)
 
 /**
@@ -585,8 +585,7 @@ export const decodeSchemaString: {
 	<S extends Schema.Constraint>(schema: S) =>
 	<IE = never, Done = unknown>(
 		options?: DecodeOptions & (ToObjectsOptions | { readonly columns: 'none' }),
-	) =>
-		decodeStringSchema<S, IE, Done>(schema, options)
+	) => decodeStringSchema<S, IE, Done>(schema, options)
 
 /**
  * Creates a channel that decodes CSV bytes into values of a schema.
@@ -736,7 +735,7 @@ export const encodeString = <IE = never, Done = unknown>(
 		Effect.sync(() => {
 			const encoder = Encoder.make(options)
 			return Effect.map(upstream, (rows) => Arr.of(encoder.encode(rows)))
-		}),
+		})
 	)
 
 /**
@@ -796,7 +795,7 @@ const rowsFromValues = <In extends Readonly<Record<string, string>> | Row, IE, D
 				})
 			})
 			return pull
-		}),
+		})
 	)
 
 /**

@@ -1,5 +1,3 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- NodeHttpServer.layer needs the Node createServer constructor for this dev entrypoint
-import { createServer } from 'node:http'
 import { NodeRuntime } from '@effect/platform-node'
 import * as NodeHttpServer from '@effect/platform-node/NodeHttpServer'
 import { Array as Arr, Context, Effect, Layer, Option, Schema } from 'effect'
@@ -13,6 +11,8 @@ import {
 	HttpApiSwagger,
 	OpenApi,
 } from 'effect/http-api'
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- NodeHttpServer.layer needs the Node createServer constructor for this dev entrypoint
+import { createServer } from 'node:http'
 import * as HttpApiProblemDetail from '../src/HttpApiProblemDetail.ts'
 
 // ---------------------------------------------------------------------------
@@ -84,8 +84,8 @@ const TodoRepoLive = Layer.sync(TodoRepo)(() => {
 				return todo !== undefined
 					? Effect.succeed(todo)
 					: Effect.fail(
-							new HttpApiProblemDetail.NotFound({ detail: `Todo with id ${id} was not found` }),
-						)
+						new HttpApiProblemDetail.NotFound({ detail: `Todo with id ${id} was not found` }),
+					)
 			}),
 
 		create: (input: CreateTodo) =>
@@ -93,13 +93,14 @@ const TodoRepoLive = Layer.sync(TodoRepo)(() => {
 				const duplicate = Option.getOrUndefined(
 					Arr.findFirst([...todos.values()], (t) => t.title === input.title),
 				)
-				if (duplicate !== undefined)
+				if (duplicate !== undefined) {
 					return Effect.fail(
 						new DuplicateTodoTitle({
 							detail: `A todo with the title '${input.title}' already exists`,
 							existingTodoId: duplicate.id,
 						}),
 					)
+				}
 				const id = nextId++
 				const todo = new Todo({ id, title: input.title, completed: false })
 				todos.set(id, todo)
@@ -109,10 +110,11 @@ const TodoRepoLive = Layer.sync(TodoRepo)(() => {
 		update: (id: number, input: UpdateTodo) =>
 			Effect.suspend(() => {
 				const existing = todos.get(id)
-				if (existing === undefined)
+				if (existing === undefined) {
 					return Effect.fail(
 						new HttpApiProblemDetail.NotFound({ detail: `Todo with id ${id} was not found` }),
 					)
+				}
 				const updated = new Todo({
 					id: existing.id,
 					title: input.title ?? existing.title,
@@ -124,10 +126,11 @@ const TodoRepoLive = Layer.sync(TodoRepo)(() => {
 
 		remove: (id: number) =>
 			Effect.suspend(() => {
-				if (!todos.has(id))
+				if (!todos.has(id)) {
 					return Effect.fail(
 						new HttpApiProblemDetail.NotFound({ detail: `Todo with id ${id} was not found` }),
 					)
+				}
 				todos.delete(id)
 				return Effect.void
 			}),
@@ -182,7 +185,7 @@ const api = HttpApi.make('TodoApi')
 // ---------------------------------------------------------------------------
 
 const TodosLive = HttpApiBuilder.group(api, 'todos', (handlers) =>
-	Effect.gen(function* () {
+	Effect.gen(function*() {
 		const repo = yield* TodoRepo
 
 		return handlers
@@ -191,8 +194,7 @@ const TodosLive = HttpApiBuilder.group(api, 'todos', (handlers) =>
 			.handle('createTodo', ({ payload }) => repo.create(payload))
 			.handle('updateTodo', ({ params, payload }) => repo.update(params.id, payload))
 			.handle('deleteTodo', ({ params }) => repo.remove(params.id))
-	}),
-).pipe(Layer.provide(TodoRepoLive))
+	})).pipe(Layer.provide(TodoRepoLive))
 
 // ---------------------------------------------------------------------------
 // Manual validation route (demonstrates HttpApiProblemDetail.ValidationProblem.toResponse)
@@ -204,28 +206,35 @@ const ContactForm = Schema.Struct({
 	name: Schema.String.check(Schema.isMinLength(1)),
 })
 
-const ManualValidateRoute = HttpRouter.add('POST', '/manual-validate', (request) =>
-	Effect.gen(function* () {
-		const body = yield* request.json
-		return yield* Schema.decodeUnknownEffect(ContactForm)(body).pipe(
-			Effect.map((data) => HttpServerResponse.jsonUnsafe({ ok: true, data })),
-			Effect.catchTag('SchemaError', (error) =>
-				Effect.succeed(HttpApiProblemDetail.ValidationProblem.toResponse(error)),
-			),
-		)
-	}),
+const ManualValidateRoute = HttpRouter.add(
+	'POST',
+	'/manual-validate',
+	(request) =>
+		Effect.gen(function*() {
+			const body = yield* request.json
+			return yield* Schema.decodeUnknownEffect(ContactForm)(body).pipe(
+				Effect.map((data) => HttpServerResponse.jsonUnsafe({ ok: true, data })),
+				Effect.catchTag(
+					'SchemaError',
+					(error) => Effect.succeed(HttpApiProblemDetail.ValidationProblem.toResponse(error)),
+				),
+			)
+		}),
 )
 
 // ---------------------------------------------------------------------------
 // Middleware-only validation route (SchemaError caught by global middleware)
 // ---------------------------------------------------------------------------
 
-const MiddlewareValidateRoute = HttpRouter.add('POST', '/middleware-validate', (request) =>
-	Effect.gen(function* () {
-		const body = yield* request.json
-		const data = yield* Schema.decodeUnknownEffect(ContactForm)(body)
-		return HttpServerResponse.jsonUnsafe({ ok: true, data })
-	}),
+const MiddlewareValidateRoute = HttpRouter.add(
+	'POST',
+	'/middleware-validate',
+	(request) =>
+		Effect.gen(function*() {
+			const body = yield* request.json
+			const data = yield* Schema.decodeUnknownEffect(ContactForm)(body)
+			return HttpServerResponse.jsonUnsafe({ ok: true, data })
+		}),
 )
 
 const SwaggerLive = HttpApiSwagger.layer(api, { path: '/docs' })
@@ -241,7 +250,7 @@ const AppLive = HttpRouter.serve(
 	).pipe(Layer.provideMerge(HttpApiProblemDetail.middleware())),
 ).pipe(Layer.provide(ServerLive))
 
-const logStartup = Effect.gen(function* () {
+const logStartup = Effect.gen(function*() {
 	yield* Effect.log('Server running at http://localhost:3000')
 	yield* Effect.log('Swagger UI at http://localhost:3000/docs')
 	yield* Effect.log('OpenAPI spec at http://localhost:3000/openapi.json')

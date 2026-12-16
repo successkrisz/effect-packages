@@ -4,7 +4,7 @@ import { Distance } from 'effect-measure'
 import * as DistanceModule from 'effect-measure/Distance'
 
 it.effect('round-trips one mile as an exact string in a mixed-unit JSON struct', () =>
-	Effect.gen(function* () {
+	Effect.gen(function*() {
 		const Trip = Schema.fromJsonString(
 			Schema.Struct({
 				wholeMiles: Distance.FromMilesString,
@@ -18,11 +18,10 @@ it.effect('round-trips one mile as an exact string in a mixed-unit JSON struct',
 		assert.isTrue(Distance.equals(trip.wholeMiles, Option.getOrThrow(Distance.miles(1))))
 		const encoded = yield* Schema.encodeEffect(Trip)(trip)
 		assert.strictEqual(encoded, json)
-	}),
-)
+	}))
 
 it.effect('canonicalizes zero and fractional miles with exact metric equivalents', () =>
-	Effect.gen(function* () {
+	Effect.gen(function*() {
 		const decode = Schema.decodeEffect(DistanceModule.FromMilesString)
 		const encode = Schema.encodeEffect(DistanceModule.FromMilesString)
 		const zero = yield* decode('0.00')
@@ -35,8 +34,7 @@ it.effect('canonicalizes zero and fractional miles with exact metric equivalents
 		assert.isTrue(Distance.equals(quarterMile, kilometers))
 		const encoded2 = yield* encode(quarterMile)
 		assert.strictEqual(encoded2, '0.25')
-	}),
-)
+	}))
 
 it('fails with a Schema issue when one meter would repeat in miles', () => {
 	const meter = Option.getOrThrow(Distance.meters(1))
@@ -44,26 +42,24 @@ it('fails with a Schema issue when one meter would repeat in miles', () => {
 })
 
 it.effect('preserves a terminating mile quotient beyond decimal division precision', () =>
-	Effect.gen(function* () {
+	Effect.gen(function*() {
 		const meters = (12_573n * (10n ** 110n + 1n)).toString()
 		const distance = yield* Schema.decodeEffect(Distance.FromMetersString)(meters)
 		const encoded = yield* Schema.encodeEffect(Distance.FromMilesString)(distance)
 		const decoded = yield* Schema.decodeEffect(Distance.FromMilesString)(encoded)
 
 		assert.isTrue(Distance.equals(distance, decoded))
-	}),
-)
+	}))
 
 it.effect('round-trips exact miles at the edge of the supported decimal scale', () =>
-	Effect.gen(function* () {
+	Effect.gen(function*() {
 		const distance = yield* Schema.decodeEffect(Distance.FromMetersString)('12573e-1000')
 		const encoded = yield* Schema.encodeEffect(Distance.FromMilesString)(distance)
 		const decoded = yield* Schema.decodeEffect(Distance.FromMilesString)(encoded)
 
 		assert.strictEqual(encoded, '7.8125e-1000')
 		assert.isTrue(Distance.equals(distance, decoded))
-	}),
-)
+	}))
 
 it('applies the same decimal syntax and scale validation to miles', () => {
 	const decode = Schema.decodeUnknownResult(Distance.FromMilesString)
@@ -73,9 +69,8 @@ it('applies the same decimal syntax and scale validation to miles', () => {
 })
 
 it.effect('reports overflow when an exact mile value is too large for a number', () =>
-	Effect.gen(function* () {
+	Effect.gen(function*() {
 		const distance = yield* Schema.decodeEffect(Distance.FromMilesString)('1e500')
 		assert.strictEqual(Distance.toMiles(distance), Number.POSITIVE_INFINITY)
 		assert.isTrue(Result.isFailure(Schema.encodeResult(Distance.FromMiles)(distance)))
-	}),
-)
+	}))

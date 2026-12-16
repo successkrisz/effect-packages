@@ -20,8 +20,6 @@ export const runPar = <T, E = never>(effects: Array<Effect.Effect<T, E>>) =>
  * @category utility types
  */
 export type ToEffect<
-	// biome-ignore lint/suspicious/noExplicitAny: Lambda handler signature
-	// biome-ignore lint/suspicious/noConfusingVoidType: Lambda handler signature
 	T extends (...args: any) => void | Promise<any>,
 	R,
 > = Effect.Effect<Exclude<Awaited<ReturnType<T>>, void>, never, R>
@@ -39,5 +37,4 @@ export const lowercaseKeys = <T = unknown>(record: Record<string, T>) =>
 export type ForbidKeys<K extends PropertyKey> = { [P in K]?: never }
 
 /** @internal */
-// biome-ignore lint/suspicious/noExplicitAny: utility type
 export type ForbidKeysWithValues<K extends PropertyKey, V> = ForbidKeys<K> & Record<keyof any, V>

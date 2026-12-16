@@ -102,8 +102,9 @@ const checkPackage = (api, packageDir) => {
 			}
 			checkedNames.add(key)
 			if (!/@since\s+\d/.test(doc)) report(fileName, text, statement.pos, `${name}: missing @since`)
-			if (!/@category\s+\S/.test(doc))
+			if (!/@category\s+\S/.test(doc)) {
 				report(fileName, text, statement.pos, `${name}: missing @category`)
+			}
 		}
 	}
 
@@ -121,10 +122,9 @@ const checkPackage = (api, packageDir) => {
 
 		for (const statement of sourceFile.statements) {
 			if (!isExportDeclaration(statement)) continue
-			const specifier =
-				statement.moduleSpecifier && isStringLiteral(statement.moduleSpecifier)
-					? statement.moduleSpecifier.text
-					: undefined
+			const specifier = statement.moduleSpecifier && isStringLiteral(statement.moduleSpecifier)
+				? statement.moduleSpecifier.text
+				: undefined
 			const target = specifier === undefined ? fileName : resolveLocal(fileName, specifier)
 			const clause = statement.exportClause
 
@@ -145,8 +145,9 @@ const checkPackage = (api, packageDir) => {
 				const exported = element.name.text
 				const doc = jsDocText(element, text)
 				if (/@internal\b/.test(doc)) continue
-				if (!/@since\s+\d/.test(doc))
+				if (!/@since\s+\d/.test(doc)) {
 					report(fileName, text, element.pos, `${exported}: missing @since`)
+				}
 				if (target === undefined && !/@category\s+\S/.test(doc)) {
 					report(fileName, text, element.pos, `${exported}: missing @category`)
 				}
@@ -163,8 +164,9 @@ const api = new API({ cwd: root })
 try {
 	for (const entry of readdirSync(packagesDir, { withFileTypes: true })) {
 		const packageDir = join(packagesDir, entry.name)
-		if (entry.isDirectory() && existsSync(join(packageDir, 'package.json')))
+		if (entry.isDirectory() && existsSync(join(packageDir, 'package.json'))) {
 			checkPackage(api, packageDir)
+		}
 	}
 } finally {
 	api.close()

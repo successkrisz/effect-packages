@@ -60,7 +60,7 @@ export const normalizedEvent = ApiGatewayProxyEvent.useSync((event) => headerNor
  * @category accessors
  */
 export const normalizedHeaders = ApiGatewayProxyEvent.useSync((event) =>
-	normalizeHeaders(event.headers),
+	normalizeHeaders(event.headers)
 )
 
 /**
@@ -74,7 +74,7 @@ export const normalizedHeaders = ApiGatewayProxyEvent.useSync((event) =>
  */
 export const schemaBodyJson = <S extends Schema.Top>(
 	schema: S,
-	options?: SchemaAST.ParseOptions | undefined,
+	options?: SchemaAST.ParseOptions,
 ) =>
 	normalizedEvent.pipe(
 		Effect.flatMap(jsonBodyParser),
@@ -90,7 +90,7 @@ export const schemaBodyJson = <S extends Schema.Top>(
  */
 export const schemaPathParams = <S extends Schema.Top>(
 	schema: S,
-	options?: SchemaAST.ParseOptions | undefined,
+	options?: SchemaAST.ParseOptions,
 ) =>
 	ApiGatewayProxyEvent.useSync((e) => e.pathParameters || {}).pipe(
 		Effect.flatMap((pathParameters) => Schema.decodeEffect(schema)(pathParameters, options)),
@@ -104,11 +104,11 @@ export const schemaPathParams = <S extends Schema.Top>(
  */
 export const schemaQueryParams = <S extends Schema.Top>(
 	schema: S,
-	options?: SchemaAST.ParseOptions | undefined,
+	options?: SchemaAST.ParseOptions,
 ) =>
 	ApiGatewayProxyEvent.useSync((e) => e.queryStringParameters || {}).pipe(
 		Effect.flatMap((queryStringParameters) =>
-			Schema.decodeEffect(schema)(queryStringParameters, options),
+			Schema.decodeEffect(schema)(queryStringParameters, options)
 		),
 	)
 

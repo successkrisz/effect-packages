@@ -88,8 +88,9 @@ function jsonResponse({
 	schema,
 	headers = {},
 }: JsonResponseBaseOptions & { schema?: JsonResponseSchema }): Effect.Effect<HttpResponse> {
-	const jsonSchema: Schema.ConstraintEncoder<string, never> =
-		schema !== undefined ? Schema.fromJsonString(schema) : Schema.fromJsonString(Schema.Unknown)
+	const jsonSchema: Schema.ConstraintEncoder<string, never> = schema !== undefined
+		? Schema.fromJsonString(schema)
+		: Schema.fromJsonString(Schema.Unknown)
 
 	return Schema.encodeUnknownEffect(jsonSchema)(body).pipe(
 		Effect.mapBoth({
@@ -106,7 +107,7 @@ function jsonResponse({
 			},
 			onFailure: (error) =>
 				new JsonResponseEncodeError({
-					message: `[jsonResponse]: Failed to encode body: ${error}`,
+					message: `[jsonResponse]: Failed to encode body: ${String(error)}`,
 					cause: error,
 				}),
 		}),
@@ -160,8 +161,9 @@ export type SuccessOptions = Readonly<{
  * @since 1.0.0
  * @category options
  */
-export type CreatedOptions = Omit<SuccessOptions, 'statusCode'> &
-	Readonly<{
+export type CreatedOptions =
+	& Omit<SuccessOptions, 'statusCode'>
+	& Readonly<{
 		location?: string
 	}>
 
@@ -263,6 +265,7 @@ export type RedirectionOptions = Readonly<{
  * @since 1.0.0
  * @category constructors
  */
+// oxlint-disable-next-line typescript/no-useless-default-assignment -- keeps the documented 303 default for untyped callers that omit `statusCode`
 const redirect = ({ to, statusCode = 303, headers }: RedirectionOptions) => ({
 	statusCode,
 	headers: lowercaseKeys({ ...headers, location: to }),
@@ -373,8 +376,9 @@ const clientError = (options?: ClientErrorOptions): Effect.Effect<HttpResponse> 
  * @since 1.0.0
  * @category options
  */
-export type ServerErrorOptions = Omit<ProblemJson, 'status' | 'title'> &
-	Readonly<{
+export type ServerErrorOptions =
+	& Omit<ProblemJson, 'status' | 'title'>
+	& Readonly<{
 		statusCode: ServerErrorStatusCode
 		headers?: CommonHeaders
 	}>

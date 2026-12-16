@@ -190,15 +190,17 @@ describe('parser', () => {
 	})
 
 	describe('line numbers', () => {
-		it.each([
-			['"a\nb",c\nd', 3],
-			['"a\r\nb",c\r\nd', 3],
-			['"a\rb",c\rd', 3],
-			['"a\r\rb",c\nd', 4],
-			['"a\n\rb",c\nd', 4],
-			['"a\n\nb",c\n\n', 4],
-			['a,b\n"c\nd",e\nf', 4],
-		] as const)('%j fails on line %i', (input, line) => {
+		it.each(
+			[
+				['"a\nb",c\nd', 3],
+				['"a\r\nb",c\r\nd', 3],
+				['"a\rb",c\rd', 3],
+				['"a\r\rb",c\nd', 4],
+				['"a\n\rb",c\nd', 4],
+				['"a\n\nb",c\n\n', 4],
+				['a,b\n"c\nd",e\nf', 4],
+			] as const,
+		)('%j fails on line %i', (input, line) => {
 			const outcome = parseChunks([input])
 			assert.deepStrictEqual(outcome.error, {
 				_tag: 'FieldCountMismatch',
@@ -218,11 +220,13 @@ describe('parser', () => {
 			})
 		})
 
-		it.each([
-			['#a\r\n"b\nc",d\n\n#e\rf', 6],
-			['\r\n#a,b\n"c\r\n\rd",e\r#\n\r\nf', 8],
-			['  \n#\n x,y\n\t\n f', 5],
-		] as const)('counts skipped lines: %j fails on line %i', (input, line) => {
+		it.each(
+			[
+				['#a\r\n"b\nc",d\n\n#e\rf', 6],
+				['\r\n#a,b\n"c\r\n\rd",e\r#\n\r\nf', 8],
+				['  \n#\n x,y\n\t\n f', 5],
+			] as const,
+		)('counts skipped lines: %j fails on line %i', (input, line) => {
 			const outcome = parseChunks([input], { comment: '#', skipEmptyLines: true, trim: true })
 			assert.deepStrictEqual(outcome.error, {
 				_tag: 'FieldCountMismatch',

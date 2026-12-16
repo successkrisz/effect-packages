@@ -62,7 +62,7 @@ describe('HttpResponse.jsonResponse', () => {
 	})
 
 	it.effect('dies if schema encoding fails', () =>
-		Effect.gen(function* () {
+		Effect.gen(function*() {
 			yield* jsonResponse({
 				statusCode: 200,
 				body: { n: 'not-a-number' as unknown as number },
@@ -73,8 +73,7 @@ describe('HttpResponse.jsonResponse', () => {
 					return Effect.void
 				}),
 			)
-		}),
-	)
+		}))
 })
 
 describe('HttpResponse.ok', () => {
