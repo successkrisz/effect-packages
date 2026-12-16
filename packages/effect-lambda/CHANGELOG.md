@@ -1,5 +1,11 @@
 # effect-lambda
 
+## 1.0.1
+
+### Patch Changes
+
+- [#42](https://github.com/successkrisz/effect-packages/pull/42) [`228ea8f`](https://github.com/successkrisz/effect-packages/commit/228ea8f8d909b048d2e2853c23b72b49e91ac0a0) Thanks [@successkrisz](https://github.com/successkrisz)! - `UnauthorizedError` is now a `Schema.TaggedError` class, so it can be encoded and decoded with Schema. Its tag stays `LambdaUnauthorizedError`.
+
 ## 1.0.0
 
 ### Major Changes
